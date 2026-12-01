@@ -1,0 +1,17 @@
+{
+    "name": "zwjsg/series-push",
+    "version": "1.0.0",
+    "description": "梗名 App 系列共用的推送：iOS 直连苹果推送（APNs），安卓走阿里云移动推送。每个 app 的后端各自引用、各自存设备。",
+    "type": "library",
+    "license": "proprietary",
+    "require": {
+        "php": "^8.3",
+        "illuminate/support": "^12.0|^13.0",
+        "zwjsg/series-auth": "*"
+    },
+    "autoload": {
+        "psr-4": {
+            "Series\\Push\\": "src/"
+        }
+    }
+}

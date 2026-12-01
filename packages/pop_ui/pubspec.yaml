@@ -9,3 +9,21 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  # 系列的圆体字（2026-11-27）：霞鹜 975 圆体（SIL OFL 1.1，可以免费商用、打包进 App），
+  # 精简成常用字、改名 PopRound（tool/subset_font.py）。各 App 用 Pop.theme() 就全局用上
+  fonts:
+    - family: PopRound
+      fonts:
+        - asset: fonts/PopRound-Regular.ttf
+          weight: 400
+        - asset: fonts/PopRound-Bold.ttf
+          weight: 700
+  assets:
+    # 字体的许可证全文：开源许可页里列出来
+    - fonts/OFL.txt

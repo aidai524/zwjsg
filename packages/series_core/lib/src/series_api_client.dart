@@ -22,10 +22,17 @@ class SeriesApiClient {
     ));
     dio.interceptors.add(InterceptorsWrapper(onRequest: (options, handler) {
       final t = _token;
-      if (t != null) options.headers['Authorization'] = 'Bearer $t';
+      // 匿名的请求（比如使用统计）不带登录凭证：服务端对不上是谁
+      if (t != null && options.extra[anonymousKey] != true) options.headers['Authorization'] = 'Bearer $t';
       handler.next(options);
     }));
   }
+
+  /// 请求的 extra 里带上这个（值为 true），就不带登录凭证
+  static const anonymousKey = 'anonymous';
+
+  /// 匿名请求的选项：`dio.post(path, data: …, options: SeriesApiClient.anonymous)`
+  static final anonymous = Options(extra: {anonymousKey: true});
 
   late final Dio dio;
   String? _token;

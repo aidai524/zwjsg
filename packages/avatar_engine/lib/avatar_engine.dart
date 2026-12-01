@@ -3,6 +3,7 @@ library;
 
 export 'src/avatar_preset.dart';
 export 'src/avatar_store.dart';
+export 'src/breed_art.dart';
 export 'src/dog_avatar.dart';
 export 'src/evolution.dart';
 export 'src/photo_dog_avatar.dart';
