@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import 'core/app_state.dart';
+import 'core/push_channel.dart';
 import 'package:pop_ui/pop_ui.dart';
 import 'features/card/card_page.dart';
 import 'features/dex/dex_page.dart';
@@ -37,8 +40,10 @@ class _ZwjsgAppState extends State<ZwjsgApp> {
   @override
   void initState() {
     super.initState();
-    // 点每晚提醒打开 App 时直接看结算卡
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // 点汪一下的推送打开 App 时直接看那个群（冷启动时点的那条也交过来）
+      unawaited(PushChannel.listen(_openPush));
+      // 点每晚提醒打开 App 时直接看结算卡
       final launchedFromReminder = await widget.state.startReminders(_openCard);
       if (launchedFromReminder) _openCard();
     });
@@ -46,6 +51,14 @@ class _ZwjsgAppState extends State<ZwjsgApp> {
 
   void _openCard() {
     if (mounted && widget.state.ready.value) _router.push('/card');
+  }
+
+  /// 点开了一条推送：换到那一页（群在“群组”Tab 里，返回是群组列表）。没走完引导、没登录的不管
+  void _openPush(Map<String, String> data) {
+    final path = PushChannel.routeFor(data);
+    final state = widget.state;
+    if (path == null || !mounted || !state.ready.value || !state.isLoggedIn) return;
+    _router.go(path);
   }
 
   @override
