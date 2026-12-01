@@ -1,3 +1,10 @@
+import java.util.Properties
+
+/** 本机的 local.properties（不进仓库）：阿里云移动推送的 emas.appKey、emas.appSecret 放这里，没填就不初始化推送 */
+val localProperties = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
@@ -28,6 +35,12 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        buildConfigField("String", "EMAS_APP_KEY", "\"${localProperties.getProperty("emas.appKey", "")}\"")
+        buildConfigField("String", "EMAS_APP_SECRET", "\"${localProperties.getProperty("emas.appSecret", "")}\"")
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     buildTypes {
@@ -41,4 +54,9 @@ android {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    // 推送（早安播报、预警、关心群提醒）：阿里云移动推送，和“再玩我是狗”同一个版本；只用它自己的通道（厂商通道上架前再接）
+    implementation("com.aliyun.ams:alicloud-android-push:4.0.1")
 }

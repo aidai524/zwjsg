@@ -89,6 +89,18 @@ class WeatherApi extends SeriesApiClient {
   /// 用回默认形象：删掉服务端存的形象
   Future<void> deleteAvatar() => request(() => dio.delete('/me/avatar'), (_) {});
 
+  // ---- 推送（登录后） ----
+
+  /// 登记这台手机的推送设备号（iOS 苹果推送、安卓阿里云移动推送），早安播报、预警、关心群提醒推到这里
+  Future<void> registerPushDevice({required String platform, required String token, String? appVersion}) => request(
+        () => dio.put('/me/push-device', data: {'platform': platform, 'token': token, 'app_version': appVersion}),
+        (_) {},
+      );
+
+  /// 退出登录前：这台手机不再收这个账号的推送
+  Future<void> removePushDevice(String token) =>
+      request(() => dio.delete('/me/push-device', data: {'token': token}), (_) {});
+
   Future<SentReminder> remind({required int groupId, required int recipientId, required String phraseKey}) => request(
         () => dio.post('/reminders', data: {'care_group_id': groupId, 'recipient_id': recipientId, 'phrase_key': phraseKey}),
         (d) => SentReminder.fromJson(_data(d)),

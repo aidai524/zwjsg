@@ -1,6 +1,9 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 阿里云推送 SDK 自带的“读运行中的应用”权限，用不上，去掉（应用商店的合规检测会问）。通知权限（安卓 13 起）由 SDK 自带声明 -->
+    <uses-permission android:name="android.permission.GET_TASKS" tools:node="remove" />
     <!-- 天气卡保存到相册：安卓 10 及以下需要 -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
@@ -9,7 +12,7 @@
 
     <application
         android:label="什么鬼天气"
-        android:name="${applicationName}"
+        android:name=".MainApplication"
         android:icon="@mipmap/ic_launcher">
         <activity
             android:name=".MainActivity"
@@ -50,6 +53,20 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/weather_widget_medium" />
+        </receiver>
+        <!-- 推送：阿里云移动推送 SDK 收到推送后交给它画通知（不注册就不显示），点开通知时也交给它（再交给 Flutter 打开对应的页） -->
+        <receiver
+            android:name=".PushReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.alibaba.push2.action.NOTIFICATION_OPENED" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.alibaba.push2.action.NOTIFICATION_REMOVED" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.alibaba.sdk.android.push.RECEIVE" />
+            </intent-filter>
         </receiver>
         <meta-data
             android:name="flutterEmbedding"

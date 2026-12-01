@@ -6,24 +6,29 @@ use App\Models\CareGroup;
 use App\Models\Mute;
 use App\Models\Reminder;
 use App\Models\User;
-use App\Services\Push\PushGateway;
+use App\Support\PushChannels;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Series\Push\PushMessage;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
  * 关心群的提醒规则（防骚扰是第一位的）：
  * - 只能选固定的关心话，不能自己打字；
  * - 同一人每天最多提醒同一人 2 次（按被提醒者本地日期）；
- * - 30 分钟内同一话题的提醒合并成一条推送（“妈妈、爸爸提醒你…”）；
+ * - 30 分钟内同一话题的提醒合并成一条推送（“妈妈、爸爸提醒你…”）：还没送达的并进去一起送；
+ *   已经送达、对方还没点“收到 ♥”的，并进去再推一条合并后的，替换掉通知栏里原来那条（collapseKey 相同）；
  * - 被提醒者本地 22:00–07:00 发的，延迟到 07:00 送达（预警话题除外）；
  * - 被静音时照常显示“已送达”，但不推送、不进收件箱，发送者无感知；
  * - 记录 30 天后删除。
+ * 推送走 PushService（共用包 series-push），推送里只有昵称和关心话，不带链接。
  */
 class CareService
 {
-    public function __construct(private PushGateway $push) {}
+    /** 关心提醒的推送多久没送到就不送了（App 里的“收到的”还能看到） */
+    public const PUSH_TTL = 12 * 3600;
+
+    public function __construct(private PushService $push) {}
 
     /** phrase_key → [topic, text] */
     public static function phrase(string $key): ?array
@@ -85,14 +90,17 @@ class CareService
             }
 
             $suppressed = Mute::isMuted($recipient->id, $sender->id, $group->id);
+            $deliverAt = $this->deliverAt($recipient, $phrase['topic'], $nowUtc);
 
-            // 其他人 30 分钟内提醒过同一话题，且还没送达：合并到那一条
+            // 其他人 30 分钟内提醒过同一话题、对方还没点“收到 ♥”：合并到那一条（已经送达的，送的时候重推一条合并后的）。
+            // 要等到 07:00 的（夜里发的）只并进还没送达的：不能因为合并，夜里又推一次
             $primary = $suppressed ? null : Reminder::where('recipient_id', $recipient->id)
                 ->where('topic', $phrase['topic'])
                 ->whereNull('merged_into_id')
                 ->where('suppressed', false)
-                ->whereNull('delivered_at')
+                ->whereNull('acked_at')
                 ->where('created_at', '>=', $mergeSince)
+                ->when($deliverAt->gt($nowUtc), fn ($q) => $q->whereNull('delivered_at'))
                 ->oldest('id')->first();
 
             $reminder = Reminder::create([
@@ -103,7 +111,7 @@ class CareService
                 'phrase_key' => $phraseKey,
                 'text' => $phrase['text'],
                 'recipient_date' => $recipient->localToday(),
-                'deliver_at' => $primary?->deliver_at ?? $this->deliverAt($recipient, $phrase['topic'], $nowUtc),
+                'deliver_at' => $primary?->deliver_at ?? $deliverAt,
                 'merged_into_id' => $primary?->id,
                 'suppressed' => $suppressed,
             ]);
@@ -133,35 +141,70 @@ class CareService
         return $nowUtc;
     }
 
-    /** 把到点的提醒推出去（定时任务每分钟跑一次；发送时也会立刻跑一次） */
+    /**
+     * 把到点的提醒推出去（定时任务 care:deliver 每分钟跑一次；发送时也会立刻跑一次）。
+     * 到点的是：还没送达的主提醒，和已经送达、又有人合并进来的主提醒（推一条合并后的，替换掉通知栏里原来那条）。
+     * 返回推了几条（每条可能发到对方的几台手机）
+     */
     public function deliverDue(): int
     {
         $count = 0;
+        $pendingMerges = Reminder::select('merged_into_id')->whereNotNull('merged_into_id')->whereNull('delivered_at');
 
-        Reminder::whereNull('delivered_at')
-            ->whereNull('merged_into_id')
+        $ids = Reminder::whereNull('merged_into_id')
             ->where('deliver_at', '<=', now())
-            ->with(['recipient', 'sender'])
+            ->where(fn ($q) => $q->whereNull('delivered_at')->orWhereIn('id', $pendingMerges))
             ->orderBy('id')
-            ->chunkById(100, function (Collection $batch) use (&$count) {
-                foreach ($batch as $primary) {
-                    $merged = Reminder::where('merged_into_id', $primary->id)->with('sender')->get();
-                    $all = collect([$primary])->concat($merged);
+            ->pluck('id');
 
-                    if (! $primary->suppressed && $primary->recipient) {
-                        $names = $all->map(fn (Reminder $r) => $r->sender?->displayName())->filter()->unique()->implode('、');
-                        $this->push->send($primary->recipient, "{$names}提醒你", $primary->text, [
-                            'type' => 'care_reminder',
-                            'reminder_id' => $primary->id,
-                        ]);
-                        $count++;
-                    }
+        foreach ($ids->chunk(100) as $chunk) {
+            foreach (Reminder::whereIn('id', $chunk)->with(['recipient', 'sender'])->orderBy('id')->get() as $primary) {
+                $merged = Reminder::where('merged_into_id', $primary->id)->with('sender')->orderBy('id')->get();
+                $all = collect([$primary])->concat($merged);
 
-                    Reminder::whereIn('id', $all->pluck('id'))->update(['delivered_at' => now()]);
+                if (! $primary->suppressed && $primary->recipient) {
+                    $this->push->toUser($primary->recipient, self::reminderPush($primary, $all));
+                    $count++;
                 }
-            });
+
+                Reminder::whereIn('id', $all->pluck('id'))->whereNull('delivered_at')->update(['delivered_at' => now()]);
+            }
+        }
 
         return $count;
+    }
+
+    /**
+     * 被提醒者收到的推送：“妈妈、爸爸提醒你” + 关心话原文。点开看“收到的”。
+     * 同一条合并后再推时 collapseKey 相同，通知栏只留合并后的那条
+     *
+     * @param  iterable<Reminder>  $all  主提醒和合并进来的
+     */
+    public static function reminderPush(Reminder $primary, iterable $all): PushMessage
+    {
+        $names = collect($all)->map(fn (Reminder $r) => $r->sender?->displayName())->filter()->unique()->implode('、');
+
+        return new PushMessage(
+            title: ($names ?: '家人').'提醒你',
+            body: $primary->text,
+            data: ['type' => 'care_reminder', 'reminder_id' => $primary->id],
+            channel: PushChannels::CARE,
+            collapseKey: "care-{$primary->id}",
+            ttlSeconds: self::PUSH_TTL,
+        );
+    }
+
+    /** 提醒者收到的回执：“小王 收到了 ♥”。点开看那个群；回执不再产生新的互动 */
+    public static function ackPush(User $recipient, Reminder $reminder): PushMessage
+    {
+        return new PushMessage(
+            title: "{$recipient->displayName()} 收到了 ♥",
+            body: "你提醒的「{$reminder->text}」，TA 看到了",
+            data: ['type' => 'care_ack', 'reminder_id' => $reminder->id, 'care_group_id' => $reminder->care_group_id],
+            channel: PushChannels::CARE,
+            collapseKey: "care-ack-{$reminder->id}",
+            ttlSeconds: self::PUSH_TTL,
+        );
     }
 
     /** 被提醒者点“收到 ♥”：合并的几条一起回执，告诉每个发送者 */
@@ -181,10 +224,7 @@ class CareService
             }
             $r->update(['acked_at' => now()]);
             if ($r->sender) {
-                $this->push->send($r->sender, "{$recipient->displayName()} 收到了 ♥", '', [
-                    'type' => 'care_ack',
-                    'reminder_id' => $r->id,
-                ]);
+                $this->push->toUser($r->sender, self::ackPush($recipient, $r));
             }
         }
     }

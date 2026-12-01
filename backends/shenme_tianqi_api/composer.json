@@ -13,7 +13,8 @@
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0",
         "laravel/sanctum": "^4.3",
-        "zwjsg/series-auth": "*"
+        "zwjsg/series-auth": "*",
+        "zwjsg/series-push": "*"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
@@ -92,6 +93,13 @@
         {
             "type": "path",
             "url": "../../packages/php/series-auth",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "../../packages/php/series-push",
             "options": {
                 "symlink": true
             }

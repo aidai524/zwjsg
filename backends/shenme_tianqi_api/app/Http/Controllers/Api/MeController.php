@@ -30,7 +30,6 @@ class MeController extends Controller
             'morning_push_weekday' => ['sometimes', 'date_format:H:i'],
             'morning_push_weekend' => ['sometimes', 'date_format:H:i'],
             'alert_push_on' => ['sometimes', 'boolean'],
-            'push_token' => ['sometimes', 'nullable', 'string', 'max:255'],
         ]);
 
         $request->user()->update($data);
@@ -38,7 +37,7 @@ class MeController extends Controller
         return new UserResource($request->user()->fresh()->load('homeCity'));
     }
 
-    /** 注销：删除账号、城市、群成员关系、提醒记录和卡通形象文件 */
+    /** 注销：删除账号、城市、群成员关系、提醒记录、推送设备号和卡通形象文件 */
     public function destroy(Request $request): JsonResponse
     {
         $user = $request->user();
@@ -53,7 +52,7 @@ class MeController extends Controller
                 $next ? $group->update(['owner_id' => $next->id]) : $group->delete();
             }
             $user->tokens()->delete();
-            $user->delete(); // user_cities、care_group_members、reminders、mutes 级联删除
+            $user->delete(); // user_cities、care_group_members、reminders、mutes、push_devices、alert_pushes 级联删除
         });
 
         return response()->json(['deleted' => true]);

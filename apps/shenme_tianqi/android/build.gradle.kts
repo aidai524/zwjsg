@@ -2,6 +2,8 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // 阿里云移动推送（早安播报、预警、关心群提醒）的 SDK
+        maven { url = uri("https://maven.aliyun.com/nexus/content/repositories/releases/") }
     }
 }
 

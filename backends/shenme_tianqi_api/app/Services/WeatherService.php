@@ -84,22 +84,7 @@ class WeatherService
         });
 
         // 预警决定严肃模式，查询失败时必须报错，不能当成“没有预警”
-        $warnings = $this->cached("qw:warning:$locationId", $ttl['warning'], fn () => $this->qw->alerts($lat, $lon), function (array $res) {
-            // 解除消息保留原预警的颜色，还会返回 1 小时，不算生效中的预警
-            $active = array_filter($res['alerts'] ?? [], fn (array $a) => ($a['messageType']['code'] ?? '') !== 'cancel');
-
-            // 预警原文照登：标题、正文、发布单位、发布时间都不改
-            return array_values(array_map(fn (array $a) => [
-                'id' => $a['id'],
-                'sender' => $a['senderName'] ?? '',
-                'pub_time' => $a['issuedTime'] ?? null,
-                'title' => $a['headline'] ?? '',
-                'text' => $a['description'] ?? '',
-                'type_name' => $a['eventType']['name'] ?? '',
-                // 接口返回小写（yellow），解释器和 App 用首字母大写（Yellow）
-                'color' => ucfirst($a['color']['code'] ?? ''),
-            ], $active));
-        });
+        $warnings = $this->cachedWarnings($locationId, $lat, $lon);
 
         // 空气质量失败不影响主流程
         try {
@@ -128,6 +113,41 @@ class WeatherService
             // 和风要求原样显示，内容会随数据变化（比如有预警时才有预警的来源和声明）
             'attributions' => array_values(array_unique(array_merge(...array_column([$now, $hourly, $daily, $warnings, $air], 'attributions')))),
         ];
+    }
+
+    /**
+     * 只要预警（预警推送每 5 分钟查一次），和 [snapshot] 共用同一份 5 分钟的缓存。查询失败时抛 RuntimeException。
+     *
+     * @return list<array{id:string, sender:string, pub_time:?string, title:string, text:string, type_name:string, color:string, supersedes:list<string>}>
+     */
+    public function warnings(string $locationId): array
+    {
+        [$lat, $lon] = $this->coordinates($locationId);
+
+        return $this->cachedWarnings($locationId, $lat, $lon)['data'];
+    }
+
+    /** @return array{data:array, attributions:array} */
+    private function cachedWarnings(string $locationId, string $lat, string $lon): array
+    {
+        return $this->cached("qw:warning:$locationId", config('weather.cache_ttl.warning'), fn () => $this->qw->alerts($lat, $lon), function (array $res) {
+            // 解除消息保留原预警的颜色，还会返回 1 小时，不算生效中的预警
+            $active = array_filter($res['alerts'] ?? [], fn (array $a) => ($a['messageType']['code'] ?? '') !== 'cancel');
+
+            // 预警原文照登：标题、正文、发布单位、发布时间都不改
+            return array_values(array_map(fn (array $a) => [
+                'id' => $a['id'],
+                'sender' => $a['senderName'] ?? '',
+                'pub_time' => $a['issuedTime'] ?? null,
+                'title' => $a['headline'] ?? '',
+                'text' => $a['description'] ?? '',
+                'type_name' => $a['eventType']['name'] ?? '',
+                // 接口返回小写（yellow），解释器和 App 用首字母大写（Yellow）
+                'color' => ucfirst($a['color']['code'] ?? ''),
+                // 更新（update）的预警换了编号，这里是它替换掉的旧预警：预警推送靠它判断是不是同一条
+                'supersedes' => array_values(array_map('strval', $a['messageType']['supersedes'] ?? [])),
+            ], $active));
+        });
     }
 
     /**
