@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pop_ui/pop_ui.dart';
@@ -72,7 +74,10 @@ class _GroupsTabState extends State<_GroupsTab> {
     final name = await _ask(context, '给群起个名', '比如：我们家');
     if (name == null || !mounted) return;
     try {
-      final g = await AppScope.read(context).api.createGroup(name);
+      final state = AppScope.read(context);
+      final g = await state.api.createGroup(name);
+      // 关心群要靠推送：建群时才问开不开通知（问过的不会再弹）
+      unawaited(state.registerPush(ask: true));
       if (mounted) await context.push('/care/${g.id}');
       _reload();
     } on ApiException catch (e) {
@@ -84,7 +89,10 @@ class _GroupsTabState extends State<_GroupsTab> {
     final code = await _ask(context, '输入邀请码', '8 位字母');
     if (code == null || !mounted) return;
     try {
-      final g = await AppScope.read(context).api.joinGroup(code);
+      final state = AppScope.read(context);
+      final g = await state.api.joinGroup(code);
+      // 进了群就能收到家人的提醒：这时候才问开不开通知
+      unawaited(state.registerPush(ask: true));
       if (mounted) await context.push('/care/${g.id}');
       _reload();
     } on ApiException catch (e) {

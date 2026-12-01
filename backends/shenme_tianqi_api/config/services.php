@@ -30,11 +30,6 @@ return [
         'export_key' => env('SERIES_EXPORT_KEY'),
     ],
 
-    'push' => [
-        // log：只写日志；上线前接统一推送联盟 / 厂商通道 / APNs
-        'driver' => env('PUSH_DRIVER', 'log'),
-    ],
-
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

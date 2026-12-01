@@ -47,6 +47,8 @@ class AuthTest extends TestCase
         $res->assertJsonPath('is_new', true)
             ->assertJsonPath('user.phone_masked', '138****1111')
             ->assertJsonPath('user.snark_level', 1);
+        // 登录就算打开过 App（早安播报的“不打扰”看它）
+        $this->assertSame(now('Asia/Shanghai')->toDateString(), User::first()->last_opened_on);
 
         $this->getJson('/api/v1/me', ['Authorization' => 'Bearer '.$res->json('token')])->assertOk();
     }

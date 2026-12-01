@@ -8,10 +8,12 @@ import 'package:avatar_engine/avatar_engine.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../features/settings/licenses_page.dart' show appVersion;
 import 'analytics.dart';
 import 'api_client.dart';
 import 'location.dart';
 import 'models.dart';
+import 'push_channel.dart';
 import 'temp_unit.dart';
 
 /// 全局状态。游客也能用：城市、毒舌档位和温度单位存本机；登录后同步到服务端（关心群需要常驻城市）。
@@ -63,7 +65,8 @@ class AppState extends ChangeNotifier {
   /// 2：2026-11-18 可以从“再玩我是狗”导入卡通形象，登录后存服务端、关心群里的家人能看到
   /// 3：2026-11-18 天气卡能存进相册（只写入）、用系统分享面板发出去
   /// 4：2026-11-20 登录验证码短信由阿里云发送
-  /// 5：2026-12-01 定位（只要大致位置，用一次查区县，不存）、匿名使用统计、投稿吐槽、天气图鉴登录后存服务端
+  /// 5：2026-12-01 定位（只要大致位置，用一次查区县，不存）、匿名使用统计、投稿吐槽、天气图鉴登录后存服务端；
+  ///   推送：推送设备号、安卓的阿里云移动推送 SDK、预警推送记录和最近打开日期
   static const privacyVersion = 5;
 
   bool _privacyAccepted = false;
@@ -93,6 +96,9 @@ class AppState extends ChangeNotifier {
   static const _kPreset = 'avatar_preset';
   static const _kDex = 'dex_unlocks';
   static const _kDexFresh = 'dex_fresh';
+
+  /// 登记过的推送设备号。安卓原生（PushPlugin.kt）看它判断打开 App 时要不要启动推送 SDK，名字别改
+  static const _kPushToken = 'push_token';
 
   final SharedPreferences _prefs;
   final WeatherApi api;
@@ -492,6 +498,60 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       rethrow;
     }
+    // 打开了早安播报、预警推送或变天提醒：要用到通知了，还没问过就问一下（问过的不会再弹）
+    if ((next.morningOn && !old.morningOn) || (next.alertOn && !old.alertOn) || (next.rainOn && !old.rainOn)) {
+      unawaited(registerPush(ask: true));
+    }
+  }
+
+  // ---- 推送设备 ----
+
+  bool _pushTried = false;
+
+  /// 打开 App 时：登录了的话（每次打开一次）把这台手机的设备号登记上去，换了设备号、换了账号都能跟上。
+  /// 只在已经开了通知时拿设备号，不弹授权框
+  Future<void> onOpen() async {
+    if (!isLoggedIn || _pushTried) return;
+    _pushTried = true;
+    await registerPush(ask: false);
+  }
+
+  /// 拿这台手机的推送设备号交给后端。[ask] 为 true 时还没问过通知就弹系统的授权框：
+  /// 只在用到推送时问（建群、进群，设置里打开早安播报或预警推送、点“打开通知”），打开 App、登录时都不问
+  Future<void> registerPush({required bool ask}) async {
+    if (!isLoggedIn || !_privacyAccepted) return;
+    final token = await PushChannel.register(ask: ask);
+    if (token == null || !isLoggedIn) return;
+    try {
+      await api.registerPushDevice(platform: PushChannel.platform, token: token, appVersion: appVersion);
+      await _prefs.setString(_kPushToken, token);
+    } on ApiException {
+      // 下次打开再登记
+    }
+  }
+
+  /// 这台手机开没开通知（设置页的推送那里用）
+  Future<PushPermission> pushPermission() => PushChannel.permission();
+
+  /// 设置页的“打开通知”：还没问过就弹系统的授权框，拒绝过就去系统设置里开（回来时设置页再看一次）
+  Future<PushPermission> enablePush() async {
+    if (await PushChannel.permission() == PushPermission.denied) {
+      await PushChannel.openSettings();
+      return PushPermission.denied;
+    }
+    await registerPush(ask: true);
+    return PushChannel.permission();
+  }
+
+  /// 退出登录前：这台手机不再收这个账号的推送
+  Future<void> _dropPushDevice() async {
+    final token = _prefs.getString(_kPushToken);
+    if (token == null) return;
+    try {
+      await api.removePushDevice(token);
+    } on ApiException {
+      // 删不掉也不要紧：下个账号在这台手机登录时设备会归过去
+    }
   }
 
   // ---- 形象 ----
@@ -644,6 +704,9 @@ class AppState extends ChangeNotifier {
     await _syncPreset();
     await _syncDex();
     notifyListeners();
+    // 已经开了通知的，登录后就能收推送（没开的等用到时再问）
+    _pushTried = true;
+    unawaited(registerPush(ask: false));
   }
 
   /// 换了手机、手机上没挑过脸：用服务端存的那张
@@ -660,6 +723,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    await _dropPushDevice();
     try {
       await api.logout();
     } on ApiException {
@@ -680,7 +744,10 @@ class AppState extends ChangeNotifier {
     api.token = null;
     _push = null;
     _pushError = null;
+    _pushTried = false;
     await _prefs.remove(_kToken);
+    // 设备号跟着账号走：服务端退出前删了（注销时连账号一起删），手机上的也忘掉，下次登录重新登记
+    await _prefs.remove(_kPushToken);
     await _forgetAvatar();
     _memberAvatars.clear();
     // 图鉴跟着账号走（登录后存在服务端）：退出时从手机上删掉，再登录时找回来

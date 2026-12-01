@@ -6,6 +6,7 @@ import 'package:pop_ui/pop_ui.dart';
 import '../../core/api_client.dart';
 import '../../core/app_state.dart';
 import '../../core/models.dart';
+import '../../core/push_channel.dart';
 import '../../core/scene.dart';
 import '../../core/temp_unit.dart';
 import '../../widgets/common.dart';
@@ -89,7 +90,7 @@ class SettingsPage extends StatelessWidget {
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('注销账号', style: TextStyle(color: Pop.danger)),
-              subtitle: const Text('删除账号、城市、关心群记录和形象，不能恢复'),
+              subtitle: const Text('删除账号、城市、关心群记录、推送设备号和形象，不能恢复'),
               onTap: () => _confirmDelete(context, state),
             ),
           ],
@@ -316,7 +317,23 @@ class PushSection extends StatefulWidget {
   State<PushSection> createState() => _PushSectionState();
 }
 
-class _PushSectionState extends State<PushSection> {
+class _PushSectionState extends State<PushSection> with WidgetsBindingObserver {
+  /// 这台手机开没开通知：没开时在开关上面提示一句，能一键去开
+  PushPermission? _permission;
+  bool _checking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -327,6 +344,29 @@ class _PushSectionState extends State<PushSection> {
         if (mounted) AppScope.read(context).loadPush();
       });
     }
+    if (state.isLoggedIn && _permission == null) _checkPermission();
+  }
+
+  /// 从系统设置回来时再看一次；开了的话顺手把设备号登记上去
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
+    if (lifecycle == AppLifecycleState.resumed && mounted && AppScope.read(context).isLoggedIn) _checkPermission(register: true);
+  }
+
+  Future<void> _checkPermission({bool register = false}) async {
+    if (_checking) return;
+    _checking = true;
+    final state = AppScope.read(context);
+    final p = await state.pushPermission();
+    _checking = false;
+    if (!mounted) return;
+    setState(() => _permission = p);
+    if (register && p == PushPermission.granted) await state.registerPush(ask: false);
+  }
+
+  Future<void> _enable() async {
+    final p = await AppScope.read(context).enablePush();
+    if (mounted) setState(() => _permission = p);
   }
 
   Future<void> _update(PushSettings next) async {
@@ -441,15 +481,47 @@ class _PushSectionState extends State<PushSection> {
       );
     }
 
+    final permission = _permission;
+    final off = state.isLoggedIn && (permission == PushPermission.notDetermined || permission == PushPermission.denied);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const Text('推送', style: SettingsPage._heading),
         const SizedBox(height: 4),
-        const Text('推送通道还在接入：设置先保存，接好后按这里推送。', style: TextStyle(fontSize: 12, color: Pop.muted)),
+        const Text('推到你登录的手机上，关心群的提醒也是。', style: TextStyle(fontSize: 12, color: Pop.muted)),
         const SizedBox(height: 12),
+        if (off) ...[
+          _NotificationsOff(denied: permission == PushPermission.denied, onEnable: _enable),
+          const SizedBox(height: 12),
+        ],
         body,
       ],
+    );
+  }
+}
+
+/// 这台手机没开通知：推送都收不到，给个按钮去开（没问过的弹系统授权框，拒绝过的去系统设置）
+class _NotificationsOff extends StatelessWidget {
+  const _NotificationsOff({required this.denied, required this.onEnable});
+
+  final bool denied;
+  final VoidCallback onEnable;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
+      decoration: Pop.card(color: Pop.softYellow, shadow: false),
+      child: Row(
+        children: [
+          const Expanded(
+            child: Text('这台手机还没开通知，早安播报、预警、变天提醒和家人的提醒都收不到。',
+                style: TextStyle(fontSize: 14, height: 1.4, fontWeight: FontWeight.w700)),
+          ),
+          TextButton(onPressed: onEnable, child: Text(denied ? '去系统设置开' : '打开通知')),
+        ],
+      ),
     );
   }
 }

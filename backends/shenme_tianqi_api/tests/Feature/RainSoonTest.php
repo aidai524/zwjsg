@@ -3,18 +3,17 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use App\Services\Push\PushGateway;
 use App\Services\RainSoon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
-use Tests\Support\RecordingPushGateway;
+use Tests\Support\FakesPushes;
 use Tests\Support\WeatherFixtures;
 use Tests\TestCase;
 
 class RainSoonTest extends TestCase
 {
-    use RefreshDatabase, WeatherFixtures;
+    use FakesPushes, RefreshDatabase, WeatherFixtures;
 
     protected function tearDown(): void
     {
@@ -42,18 +41,20 @@ class RainSoonTest extends TestCase
         $this->assertNull(RainSoon::detect($this->items([0, 0, 0.01, 0.02]), $cfg));
     }
 
-    private function user(array $o = []): User
+    private function user(array $o = [], bool $phone = true): User
     {
-        $user = User::factory()->create(['push_token' => 't', 'timezone' => 'Asia/Shanghai', 'rain_alert_on' => true, ...$o]);
+        $user = User::factory()->create(['timezone' => 'Asia/Shanghai', 'rain_alert_on' => true, ...$o]);
         $user->cities()->create(['location_id' => '101280101', 'name' => '广州', 'adm' => '广东省', 'is_home' => true]);
+        if ($phone) {
+            $this->phone($user);
+        }
 
         return $user;
     }
 
     public function test_command_pushes_once_with_the_official_summary_and_then_cools_down(): void
     {
-        $push = new RecordingPushGateway;
-        $this->app->instance(PushGateway::class, $push);
+        $this->fakePushes();
         $this->fakeQWeather();
         Http::fake(['*/v7/minutely/5m*' => Http::response(['code' => '200', 'summary' => '15分钟后开始下雨', 'minutely' => array_map(
             fn ($p) => ['fxTime' => '2026-11-06T10:00+08:00', 'precip' => (string) $p, 'type' => 'rain'],
@@ -63,22 +64,27 @@ class RainSoonTest extends TestCase
 
         $on = $this->user();
         $off = $this->user(['rain_alert_on' => false]);
+        $noPhone = $this->user(phone: false);
         $this->artisan('weather:rain-soon')->assertSuccessful();
 
-        $this->assertCount(1, $push->sent);
-        $this->assertSame('广州大约 15 分钟后下雨', $push->to($on)[0]['title']);
-        $this->assertSame('15分钟后开始下雨', $push->to($on)[0]['body']);
-        $this->assertSame('rain_soon', $push->to($on)[0]['data']['type']);
-        $this->assertSame([], $push->to($off));
+        $this->assertCount(1, $this->pusher->sent);
+        $push = $this->pushesTo($on)[0];
+        $this->assertSame('广州大约 15 分钟后下雨', $push->title);
+        $this->assertSame('15分钟后开始下雨', $push->body);
+        $this->assertSame(['type' => 'rain_soon', 'location_id' => '101280101'], $push->data);
+        $this->assertSame('rain', $push->channel);
+        $this->assertSame('rain-soon', $push->collapseKey);
+        $this->assertSame([], $this->pushesTo($off));
+        $this->assertSame([], $this->pushesTo($noPhone));
 
         // 3 小时内不再推
         Carbon::setTestNow('2026-11-06 03:00:00');
         $this->artisan('weather:rain-soon')->assertSuccessful();
-        $this->assertCount(1, $push->sent);
+        $this->assertCount(1, $this->pusher->sent);
 
         // 夜里不推
         Carbon::setTestNow('2026-11-06 15:00:00'); // 北京时间 23:00
         $this->artisan('weather:rain-soon')->assertSuccessful();
-        $this->assertCount(1, $push->sent);
+        $this->assertCount(1, $this->pusher->sent);
     }
 }

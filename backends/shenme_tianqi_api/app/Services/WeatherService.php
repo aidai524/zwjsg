@@ -100,6 +100,18 @@ class WeatherService
     }
 
     /**
+     * 只要预警（预警推送 weather:alerts 每 5 分钟查一次），和 snapshot 共用同一份 5 分钟的缓存。查询失败时抛 RuntimeException。
+     *
+     * @return list<array{id:string, sender:string, pub_time:?string, title:string, text:string, type_name:string, color:string, supersedes:list<string>}>
+     */
+    public function currentWarnings(string $locationId): array
+    {
+        [$lat, $lon] = $this->coordinates($locationId);
+
+        return $this->warnings($locationId, $lat, $lon)['data'];
+    }
+
+    /**
      * 分钟级降水：未来 2 小时每 5 分钟的降水量（毫米）和一句官方描述（比如“25分钟后开始下雨”）。
      * 只有中国境内有；变天提醒和详情页的“接下来两小时”用。失败时抛 RuntimeException。
      *
@@ -212,6 +224,8 @@ class WeatherService
             'type_name' => $a['eventType']['name'] ?? '',
             // 接口返回小写（yellow），解释器和 App 用首字母大写（Yellow）
             'color' => ucfirst($a['color']['code'] ?? ''),
+            // 更新（update）的预警换了编号，这里是它替换掉的旧预警：预警推送靠它判断是不是同一条
+            'supersedes' => array_values(array_map('strval', $a['messageType']['supersedes'] ?? [])),
         ], $active));
     }
 

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Support\TempUnit;
+use App\Support\Warnings;
 use Carbon\CarbonImmutable;
 
 /**
@@ -20,8 +21,7 @@ class WeatherInterpreter
         $target = $daily[$targetIdx] ?? null;
 
         $warnings = $snap['warnings'] ?? [];
-        $bannerColors = config('weather.banner_colors');
-        $seriousWarnings = array_values(array_filter($warnings, fn ($w) => ! in_array($w['color'], $bannerColors, true)));
+        $seriousWarnings = array_values(array_filter($warnings, fn ($w) => Warnings::isSerious($w)));
         $serious = $seriousWarnings !== [];
 
         $outfit = $this->outfit($now['feels_like']);

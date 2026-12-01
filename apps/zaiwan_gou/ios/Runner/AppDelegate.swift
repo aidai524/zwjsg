@@ -42,7 +42,8 @@ class PluginsRegistrant: NSObject, FlutterPluginRegistrant {
     // inside plugins such as shared_preferences. Let the FlutterViewController created from the
     // storyboard do the registration instead.
     pluginRegistrant = PluginsRegistrant()
-    // 每晚结算提醒：App 开着时也显示通知（flutter_local_notifications 的要求）
+    // 通知中心的代理：要在启动完之前设好，点通知冷启动时那一条才接得到。Flutter 的 AppDelegate 把代理的调用转给登记过的插件：
+    // 每晚结算提醒（flutter_local_notifications，App 开着时也显示）和推送（PushPlugin，点开汪一下打开那个群）各管各的
     UNUserNotificationCenter.current().delegate = self as? UNUserNotificationCenterDelegate
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }

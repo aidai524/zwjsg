@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "158fadebd34a88ca7d8ed7ce783bd2a7",
+    "content-hash": "a551e39e0240b72dea6f64549d0449d0",
     "packages": [
         {
             "name": "anourvalar/eloquent-serialize",
@@ -8514,6 +8514,34 @@
                 "proprietary"
             ],
             "description": "梗名 App 系列共用的短信验证码登录。每个 app 的后端各自引用、各自存储，账号互不相通。",
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "zwjsg/series-push",
+            "version": "1.0.0",
+            "dist": {
+                "type": "path",
+                "url": "../../packages/php/series-push",
+                "reference": "c15ca95418b2456e7cc9d504e3dbf0d4be665a62"
+            },
+            "require": {
+                "illuminate/support": "^12.0|^13.0",
+                "php": "^8.3",
+                "zwjsg/series-auth": "*"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Series\\Push\\": "src/"
+                }
+            },
+            "license": [
+                "proprietary"
+            ],
+            "description": "梗名 App 系列共用的推送：iOS 直连苹果推送（APNs），安卓走阿里云移动推送。每个 app 的后端各自引用、各自存设备。",
             "transport-options": {
                 "symlink": true,
                 "relative": true

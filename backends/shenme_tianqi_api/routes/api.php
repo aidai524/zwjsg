@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\CityController;
 use App\Http\Controllers\Api\DexController;
 use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\MuteController;
+use App\Http\Controllers\Api\PushDeviceController;
 use App\Http\Controllers\Api\QuipController;
 use App\Http\Controllers\Api\ReminderController;
 use App\Http\Controllers\Api\WeatherController;
@@ -28,19 +29,19 @@ Route::prefix('v1')->group(function () {
     // 投稿页要的：能投哪些天气、字数上限
     Route::get('quips/meta', [QuipController::class, 'meta']);
 
-    // 不登录也能看天气（先看再注册）
+    // 不登录也能看天气（先看再注册）。登录了的人查天气算打开过 App（早安播报的“不打扰”看它）
     Route::middleware('throttle:weather')->group(function () {
         Route::get('cities/search', [CityController::class, 'search']);
         // 定位：坐标先在手机上四舍五入到 0.1°，只查是哪个区县，不存
         Route::get('cities/locate', [CityController::class, 'locate']);
-        Route::get('weather/{locationId}', [WeatherController::class, 'show']);
+        Route::get('weather/{locationId}', [WeatherController::class, 'show'])->middleware('app.open');
         Route::get('weather/{locationId}/minutely', [WeatherController::class, 'minutely']);
         Route::get('board', [BoardController::class, 'show']);
         // 桌面小组件自己定时来取，不登录
         Route::get('widget/{locationId}', [WeatherController::class, 'widget']);
     });
 
-    Route::middleware(['auth:sanctum', 'throttle:api'])->group(function () {
+    Route::middleware(['auth:sanctum', 'throttle:api', 'app.open'])->group(function () {
         Route::post('auth/logout', [AuthController::class, 'logout']);
 
         Route::get('me', [MeController::class, 'show']);
@@ -48,6 +49,9 @@ Route::prefix('v1')->group(function () {
         Route::delete('me', [MeController::class, 'destroy']);
         Route::post('me/avatar', [AvatarController::class, 'store']);
         Route::delete('me/avatar', [AvatarController::class, 'destroy']);
+        // 推送：登记、删掉这台手机的推送设备号
+        Route::put('me/push-device', [PushDeviceController::class, 'update']);
+        Route::delete('me/push-device', [PushDeviceController::class, 'destroy']);
 
         Route::get('cities', [CityController::class, 'index']);
         Route::post('cities', [CityController::class, 'store']);

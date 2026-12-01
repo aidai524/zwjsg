@@ -25,6 +25,12 @@
         <env name="ALIYUN_SMS_ACCESS_KEY_SECRET" value=""/>
         <env name="ALIYUN_SMS_SIGN_NAME" value=""/>
         <env name="ALIYUN_SMS_TEMPLATE_CODE" value=""/>
+        <!-- 测试也不碰真的推送 -->
+        <env name="PUSH_IOS_DRIVER" value="log"/>
+        <env name="PUSH_ANDROID_DRIVER" value="log"/>
+        <env name="ALIYUN_PUSH_ACCESS_KEY_ID" value=""/>
+        <env name="ALIYUN_PUSH_ACCESS_KEY_SECRET" value=""/>
+        <env name="APNS_KEY_PATH" value=""/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>

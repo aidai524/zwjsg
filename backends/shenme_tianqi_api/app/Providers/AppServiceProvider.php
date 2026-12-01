@@ -2,14 +2,14 @@
 
 namespace App\Providers;
 
-use App\Services\Push\LogPushGateway;
-use App\Services\Push\PushGateway;
+use App\Services\PushService;
 use Series\Auth\Sms\SmsSender;
 use Series\Auth\Sms\SmsSenders;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Series\Push\Pushers;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -20,8 +20,10 @@ class AppServiceProvider extends ServiceProvider
             (array) config('services.sms'),
             $app->environment('production'),
         ));
-        // TODO 上线前：按 PUSH_DRIVER 切换到统一推送 / 厂商通道 / APNs
-        $this->app->bind(PushGateway::class, LogPushGateway::class);
+        // 推送：按 config/push.php 给 iOS、安卓各选驱动（log / apns / emas），共用包 series-push
+        $this->app->singleton(PushService::class, fn () => new PushService(
+            fn (string $platform) => Pushers::fromConfig((array) config('push'), $platform),
+        ));
     }
 
     public function boot(): void

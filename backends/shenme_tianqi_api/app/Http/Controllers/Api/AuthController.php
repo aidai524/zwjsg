@@ -46,6 +46,7 @@ class AuthController extends Controller
         if ($user->wasRecentlyCreated) {
             $user->refresh(); // 读回数据库默认值（毒舌档位、推送时间等）
         }
+        $user->recordOpen();
 
         $token = $user->createToken($data['device_name'] ?? 'app')->plainTextToken;
 

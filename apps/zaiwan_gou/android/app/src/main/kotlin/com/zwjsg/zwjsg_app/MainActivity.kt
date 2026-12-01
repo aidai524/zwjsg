@@ -12,6 +12,9 @@ class MainActivity : FlutterActivity() {
     /** 拍照形象：拍一张或选一张，在手机上卡通化 */
     private var cartoon: CartoonPlugin? = null
 
+    /** 推送（汪一下）：设备号、点开的推送 */
+    private var push: PushPlugin? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         UsagePlugin(this).register(flutterEngine.dartExecutor.binaryMessenger)
@@ -20,8 +23,8 @@ class MainActivity : FlutterActivity() {
         HomeWidgetChannel.register(this, flutterEngine.dartExecutor.binaryMessenger)
         call = CallPlugin(this, flutterEngine.dartExecutor.binaryMessenger)
         cartoon = CartoonPlugin(this, flutterEngine.dartExecutor.binaryMessenger)
-        // 推送（汪一下）：阿里云移动推送的设备号
-        PushPlugin(this, flutterEngine.dartExecutor.binaryMessenger)
+        // 推送（汪一下）：阿里云移动推送的设备号，点开推送时打开那个群
+        push = PushPlugin(this, flutterEngine.dartExecutor.binaryMessenger)
     }
 
     @Deprecated("相机页、选图器的结果还是走 onActivityResult（FlutterActivity 不是 ComponentActivity）")
@@ -46,6 +49,8 @@ class MainActivity : FlutterActivity() {
         call = null
         cartoon?.dispose()
         cartoon = null
+        push?.detach()
+        push = null
         super.onDestroy()
     }
 }

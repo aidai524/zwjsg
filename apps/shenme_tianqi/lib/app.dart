@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pop_ui/pop_ui.dart';
 
 import 'core/app_state.dart';
+import 'core/push_channel.dart';
+import 'core/push_target.dart';
 import 'features/board/board_page.dart';
 import 'features/card/weather_card_page.dart';
 import 'features/care/care_page.dart';
@@ -34,6 +38,15 @@ class _ShenmeTianqiAppState extends State<ShenmeTianqiApp> {
   late final GoRouter _router = buildRouter(widget.state);
 
   @override
+  void initState() {
+    super.initState();
+    // 点开推送打开对应的页面：等路由建好再接（冷启动时点的那条这时候交过来）
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) PushChannel.listen((data) => openPush(_router, widget.state, data));
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: Pop.overlayOnLight,
@@ -44,6 +57,24 @@ class _ShenmeTianqiAppState extends State<ShenmeTianqiApp> {
         routerConfig: _router,
       ),
     );
+  }
+}
+
+/// 点开一条推送：早安播报、预警、变天提醒回首页翻到那个城市（重新取一次天气，预警看最新的）；关心群的打开对应的页，返回回到原来那页。
+/// 每点开一条记一次匿名统计 push_opened（估早安推送的打开率）
+void openPush(GoRouter router, AppState state, Map<String, String> data) {
+  unawaited(state.analytics.record('push_opened'));
+  final target = PushTarget.from(data);
+  if (target == null) return;
+  final i = target.locationId == null ? -1 : state.cities.indexWhere((c) => c.locationId == target.locationId);
+  if (i >= 0) {
+    state.currentCity = i;
+    state.loadWeather(state.cities[i], force: true);
+  }
+  if (target.path == '/') {
+    router.go('/');
+  } else {
+    router.push(target.path);
   }
 }
 

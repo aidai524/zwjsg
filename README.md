@@ -131,7 +131,7 @@ flutter run --dart-define=API_BASE=http://10.0.2.2:8000/api/v1
 - 群里只共享每天的狗度、阶段和犬种（不给分钟数，更没有 App 明细）。“今天谁最狗”：每个人的形象按今天的阶段画，最狗的在前；没同步、藏起来了的写清楚。“今天”按每个人自己本地的日期算。
 - 昨天的狗王：昨天狗度最高的人（隐藏狗度的不参加，大家都是人就没有），能生成 3:4 的调侃卡存相册、分享；狗王用拍照形象时标“AI生成”、写隐式标识。
 - 一起做人：从昨天往前数，全群连续几天都是人；只算最近 30 天上报过记录的人（iPhone 用户不上报，不算），那天还没进群的不算，那天没有记录的算断；连续 7 天拿“狼群”称号（原来规划的群限定装扮先不做）。
-- 汪一下：点群里的人叫 TA 放下手机，同一个人每天最多汪同一个人 2 次。对方收到一条推送（2026-11-27，见下面“推送”），打开 App 或回到前台时弹“汪！”（`NudgeListener`），看过标成已读；对方关掉了汪一下的，照样记下但不推送、不给对方看，发的人看不出区别。记录 30 天后删。
+- 汪一下：点群里的人叫 TA 放下手机，同一个人每天最多汪同一个人 2 次。对方收到一条推送（2026-11-27，见下面“推送”），点开推送打开那个群；打开 App 或回到前台时弹“汪！”（`NudgeListener`），看过标成已读；对方关掉了汪一下的，照样记下但不推送、不给对方看，发的人看不出区别。记录 30 天后删。
 - 右上角菜单：改群名（群主）、隐藏我的狗度、不接收汪一下、退出群组（群主退出交给最早进群的人，没人了就解散；注销账号时先退出所有群）。
 - iPhone：苹果开发者协议 3.3.3(P) 不让使用数据离开手机，iOS 不上报，群里看不到 iPhone 用户的狗度；他们照样能看别人、汪别人，页面上写明了。
 
@@ -182,7 +182,9 @@ iOS 屏幕使用时间（技术验证中）：
 推送（2026-11-27，先给汪一下用）：
 - 有人汪你时，狗后端给你登记过的手机发一条推送：标题“汪！某某叫你放下手机”，正文“来自「群名」，点开看看谁在汪你”；关掉了汪一下的不推。推送在接口返回以后才发（`SendNudgePush::dispatchAfterResponse`），发不出去不影响汪一下本身；苹果、阿里云说设备号失效了就删掉（`PushService`）。
 - 共用包 `packages/php/series-push`：iOS 直连苹果 APNs（HTTP/2，`.p8` 密钥签 ES256 的 JWT，不经过第三方）；安卓走阿里云移动推送（EMAS，OpenAPI 的 `Push`，和短信同一套 V3 签名 `Series\Auth\Aliyun\AcsV3Signer`）。`.env` 的 `PUSH_IOS_DRIVER`、`PUSH_ANDROID_DRIVER` 选 `apns` / `emas` / `log`，默认 `log` 只写日志，测试锁成 `log`。
-- App：登录了、同意了隐私政策才登记设备号（`PUT me/push-device`，后端 `push_devices` 表）。第一次建群、入群时才弹系统的通知授权框；打开 App 时登录了的只悄悄登记、不弹框；退出登录先删设备号。iOS 是 `ios/Runner/PushPlugin.swift`（`Runner.entitlements` 的 `aps-environment` 现在是 development，上架打包时 Xcode 会换成 production）；安卓是 `PushPlugin.kt` + `MainApplication.kt`，阿里云推送 SDK 4.0.1（从阿里云的 Maven 仓库拉），同意隐私政策之前不初始化，通知渠道“汪一下”（`nudge`，和后端对一遍）。
+- App：登录了、同意了隐私政策才登记设备号（`PUT me/push-device`，后端 `push_devices` 表）。第一次建群、入群时才弹系统的通知授权框；打开 App 时登录了的只悄悄登记、不弹框；退出登录先删设备号。iOS 是 `ios/Runner/PushPlugin.swift`（`Runner.entitlements` 的 `aps-environment` 现在是 development，上架打包时 Xcode 会换成 production）；安卓是 `PushPlugin.kt` + `PushReceiver.kt` + `MainApplication.kt`，阿里云推送 SDK 4.0.1（从阿里云的 Maven 仓库拉），同意隐私政策之前不初始化，通知渠道“汪一下”（`nudge`，和后端对一遍）一初始化就建好（推到没建的渠道上安卓不显示），状态栏小图标是单色狗头 `ic_notification`（`ic_launcher_monochrome` 裁掉自适应图标的留白、缩到 24dp）。
+- 安卓的通知是 `PushReceiver`（`MessageReceiver` 的子类，清单里注册）画的：SDK 4.x 收到推送后发广播 `com.alibaba.sdk.android.push.RECEIVE` 给它，没注册接收器就不显示（2026-12-01 从 SDK 字节码查到后补上）。
+- 点开推送打开那个群（2026-12-01）：后端推送里带 `type=nudge`、`group_id`（安卓放在 `AndroidExtParameters`，iOS 放在 `aps` 外面），App 换到“群组”Tab 打开那个群（`PushChannel.listen`、`routeFor`）。安卓点开时 SDK 发广播 `com.alibaba.push2.action.NOTIFICATION_OPENED` 给 `PushReceiver`，再交给 `PushPlugin`；iOS 由 `PushPlugin` 接通知中心的代理调用（AppDelegate 是代理，Flutter 转给每个插件；每晚结算提醒的 flutter_local_notifications 只管自己的本地通知，推送这边只管 `userInfo` 里有 `type` 的），App 开着时也弹横幅（安卓 SDK 本来就弹）。点推送冷启动时，Flutter 准备好以后来要（`ready`）。没走完引导、没登录的只打开 App。
 - 上线前要自己做（密钥都不进仓库）：
   1. 苹果开发者后台建一个推送密钥（.p8），文件放到服务器上，`.env` 填 `PUSH_IOS_DRIVER=apns`、`APNS_KEY_ID`、`APNS_TEAM_ID`、`APNS_KEY_PATH`；用 Xcode 直接装的开发包要 `APNS_SANDBOX=true`。
   2. 阿里云开通移动推送，建一个安卓应用拿 AppKey、AppSecret：编译 App 时写在 `apps/zaiwan_gou/android/local.properties` 的 `emas.appKey`、`emas.appSecret`（没填时安卓不初始化推送）；服务器 `.env` 填 `PUSH_ANDROID_DRIVER=emas`、`ALIYUN_PUSH_APP_KEY`，AccessKey 用只给移动推送权限的 RAM 子账号（`ALIYUN_PUSH_ACCESS_KEY_ID`、`ALIYUN_PUSH_ACCESS_KEY_SECRET`）。
@@ -215,13 +217,13 @@ iOS 屏幕使用时间（技术验证中）：
 - 来源标注（[和风的规定](https://dev.qweather.com/docs/terms/attribution/)）：产品里要写明“天气服务由和风天气驱动”并链到官网；用了预警、空气质量的地方必须原样显示接口给的来源（`attributions`）。2026-11-19 用户定：“由和风天气驱动”只放在设置页（`QWeatherCredit()`）；严肃模式、天气详情页、有预警横幅时的首页、关心群页用 `QWeatherCredit(attributions: …, brand: false)` 只显示来源。分享卡和桌面小组件出了 App，照旧写“天气服务由和风天气驱动”。
 - 吐槽文案人工撰写，不用 AI 生成，不改写预报结论；黄色及以上预警进入**严肃模式**，吐槽暂停。2026-12-01 起文案存在数据库 `quips` 表里（建表时把 `config/quips.php` 的首批 86 条导进去，以后在管理后台改，不再改那个文件）；用户投稿的先进“待审核”，后台通过才会被挑中。可以给某个省份单独写（比如回南天只在广东出）。
 - 玩法结论都在服务端算（`app/Services/WeatherInterpreter.php`，阈值在 `config/weather.php`），App 只展示。
-- 关心群防骚扰（`app/Services/CareService.php`）：只能选固定关心话；同一人每天最多提醒同一人 2 次；30 分钟内同话题合并成一条推送；被提醒者本地 22:00–07:00 发的延迟到 07:00（预警除外）；静音对发送者无感知；记录 30 天后删除；群里只显示城市名。
+- 关心群防骚扰（`app/Services/CareService.php`）：只能选固定关心话；同一人每天最多提醒同一人 2 次；30 分钟内同话题合并成一条推送（还没送达的并进去一起送；已经送达、对方还没点“收到 ♥”的，再推一条合并后的“妈妈、爸爸提醒你”，替换掉通知栏里原来那条；夜里发的不并进已经送达的，照样等到 07:00）；被提醒者本地 22:00–07:00 发的延迟到 07:00（预警除外）；静音对发送者无感知；记录 30 天后删除；群里只显示城市名。
 
 ### App 端
 
 - 首次打开先弹隐私政策（`lib/features/privacy/consent_page.dart`）：同意之前路由只放行隐私政策页，不查天气、不请求权限。政策有重要变化时把 `AppState.privacyVersion` 加 1，所有人重新同意。设置页也能打开完整政策。
-- 开源许可（2026-11-26）：设置页“隐私政策”下面，用和狗 App 共用的许可页（`pop_ui` 的 `showPopLicenses`；入口和版本号在 `lib/features/settings/licenses_page.dart`，版本号照 pubspec，测试会对一遍）。天气 App 没有打包 Dart 包以外的第三方模型、字体、素材（天气动画是代码画的），列的就是 Dart 包的许可；以后打包了，像狗 App 的 `lib/core/licenses.dart` 那样补上。
-- 设置页的推送（`PushSection`）：早安播报开关、工作日和周末分开设时间，预警推送开关，变天提醒开关（2026-12-01，`rain_alert_on`，默认开）。推送要发到账号上，所以登录后才能设；设置存在服务端（`PATCH me/settings` 的 `morning_push_*`、`alert_push_on`、`rain_alert_on`），推送通道接好后生效。
+- 开源许可（2026-11-26）：设置页“隐私政策”下面，用和狗 App 共用的许可页（`pop_ui` 的 `showPopLicenses`；入口和版本号在 `lib/features/settings/licenses_page.dart`，版本号照 pubspec，测试会对一遍）。列的是 Dart 包的许可，加上 Dart 包以外打包进 App 的第三方东西（`lib/core/licenses.dart`，`main()` 里注册）：2026-12-01 起安卓带了阿里云移动推送 SDK（不是开源软件，写明按阿里云的服务协议使用）；iOS 没有。以后打包新的第三方模型、字体、素材、SDK 在这里加一条。
+- 设置页的推送（`PushSection`）：早安播报开关、工作日和周末分开设时间，预警推送开关，变天提醒开关（2026-12-01，`rain_alert_on`，默认开）。推送要发到账号上，所以登录后才能设；设置存在服务端（`PATCH me/settings` 的 `morning_push_*`、`alert_push_on`、`rain_alert_on`）。这台手机没开通知时，开关上面有一行提示和按钮（见下面“推送”）。
 - 形象（2026-12-01）：默认形象改成和“再玩我是狗”同一个 Q 版人（`packages/avatar_engine` 的 `WeatherAvatar`，`weatherAvatarArtVersion` 2），能从同一套 7 张预设脸里挑（引导页一排、设置页一格一张，最后一格是导入；有导入的形象时点一张脸会先问要不要删掉导入的）；挑的哪张存手机上，登录后存服务端 `users.avatar_preset`，关心群里用预设的只给名字。衣服按体感温度换（背心冰棍、短袖扇子、长袖、外套、羽绒服围巾、毛线帽结霜），表情和道具按天气换；多了冰雹（头上砸个包）、雨夹雪（冻得牙打颤）、雾（看不清、头旁一个问号）三种（服务端 `icon_cond` 同步加了）。代码画的就是正式美术，照片形象的穿戴也按这个定。
 - 节气限定（2026-12-01）：服务端按北京时间判断今天是不是节气（`config/weather.php` 的 `solar_terms`，写到 2030 年，和香港天文台对过），首页、天气卡、对比卡、明信片上的形象手里拿着节气的小东西（立春春卷、冬至汤圆……，`SolarTerm`、`SolarTermArt`），首页写一句“今天大雪，手里拿着雪球”；严肃模式不拿。桌面小组件不画节气。
 - 定位（2026-12-01）：选城市页的“用我的位置”，点了才要权限、取一次就停；安卓只申请 `ACCESS_COARSE_LOCATION`（`location/LocationChannel.kt`，系统网络定位，不用 Google 服务），iOS 默认只给大致位置（`LocationPlugin.swift`，`NSLocationDefaultAccuracyReduced`）。坐标在手机上四舍五入到 0.1°（约 10 公里）再问服务端 `GET cities/locate`，服务端也只按 0.1° 的格子查和缓存，不存、不写日志。拒绝了照样手动搜。
@@ -231,7 +233,7 @@ iOS 屏幕使用时间（技术验证中）：
 - 全国鬼天气榜（2026-12-01，`/board`）：服务端每天早上 7:20 给 50 个城市打“鬼值”（`weather:board`，`GhostScore`：温差、和昨天比的升降、高温、严寒、降水、大风、天气现象、生效中的预警），前 10 上榜，理由照着官方数据写；页尾原样显示来源。不用登录。
 - 晒天气（2026-12-01）：“晒一下”能切三种卡：天气卡、异地对比（同一个你在两个城市，只写官方数据，不带吐槽；对比的城市在预警里就不让选）、明信片（这个城市此刻的天气和你，盖邮戳，能写一句 20 字以内的话）。预警期间都不生成。
 - 投稿吐槽（2026-12-01，`/quips/submit`）：登录后投，一天最多 10 条、一条 30 字以内，后台审核通过才进文案库；页面上写明规矩（不拿身材长相性别地域收入开玩笑、不碰政治时事、不改写预报）。
-- 匿名使用统计（2026-12-01，`lib/core/analytics.dart`，和“再玩我是狗”同一套）：只记打开、做完引导、点开决策卡、晒卡、点推送进来（推送接好后由点通知的地方记）、看鬼天气榜的次数和随机安装号，设置里能关，关了连服务端的一起删。
+- 匿名使用统计（2026-12-01，`lib/core/analytics.dart`，和“再玩我是狗”同一套）：只记打开、做完引导、点开决策卡、晒卡、点推送进来（点开推送时记，`lib/app.dart` 的 `openPush`）、看鬼天气榜的次数和随机安装号，设置里能关，关了连服务端的一起删。
 - 温度单位（设置页）：摄氏度 / 华氏度，不登录也能设，存在手机上；登录后同步到服务端的 `temp_unit`，早安推送按它写。接口里的温度数字一律是摄氏度（照搬数据源），App 显示时换算（`lib/core/temp_unit.dart`）；服务端拼的句子（秋裤理由、关心群的一句事实、早安推送标题）按请求带的 `unit` 写，没带再看用户设置（`app/Support/TempUnit.php`）。两边换算方法要一致，测试用的是同一组数。
 - 首页（`lib/features/home/`）：每个城市只显示到“今天的决定”，下面“天气详情”进详情页 `weather_detail_page.dart`（接下来 12 小时、未来 7 天、空气质量、湿度和风、接下来几个钟头的湿度和风力）。底色上叠一层天气动画 `weather_backdrop.dart`：晴天太阳光圈慢慢转（高温加热浪）、多云云朵飘、下雨雨丝、雷阵雨闪电、下雪雪花、大风风线、雾霾和沙尘颗粒、闷热水汽；严肃模式不放；系统开了“减弱动态效果”只画一帧；一圈 60 秒，粒子按整数圈走，循环接得上。测试里在 `test/flutter_test_config.dart` 关掉动画（不然 `pumpAndSettle` 等不完）。
 - 决策详情的“每小时下雨的概率”（`PopChart`）：每根柱子都写百分比，上面一句话说结论；晴天全是 0% 时以前只剩细线，看着像没数据。
@@ -241,6 +243,23 @@ iOS 屏幕使用时间（技术验证中）：
 - 桌面小组件（iOS `ios/WeatherWidget/`，安卓 `android/app/src/main/kotlin/.../widget/`）：小号（2×2）是城市、天气、温度、形象和伞、秋裤两张决策卡；中号（4×2）再加实况时间、最低最高温、一句话结论（和关心群的“一句事实”同一套规则）和四张决策卡，点小组件打开 App。小组件大约每 30 分钟自己取一次 `GET widget/{locationId}`：不登录、不带吐槽，温度和句子服务端按单位写好，两端原样显示；取不到时显示 3 小时内的旧数据，再久就提示取不到。预警期间（严肃模式）只显示第一条预警的标题原文、发布单位和时间，形象举伞，不显示决策卡。App 这边是 `lib/core/home_widget.dart` 的 `HomeWidgetSync`：同意隐私政策、选了城市以后把常驻城市和温度单位交给小组件；小组件跑不了 Flutter，所以 App 把 61 张形象图（6 档衣服 × 10 种天气，加预警时举伞的一张）预先画好放进共享目录（iOS 是 App Group `group.com.zwjsg.shenmeTianqi`，安卓是 `files/avatars`），形象换了或者画法版本（`weatherAvatarArtVersion`）变了才重画。iOS 的小组件要 iOS 17 以上。
 - 应用图标：源文件在 `apps/shenme_tianqi/assets/icon/`（翻白眼的云 + 雨和闪电，SVG）。改了 SVG 先导出同名 1024 PNG，例如 `"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --user-data-dir=$(mktemp -d) --default-background-color=00000000 --window-size=1024,1024 --screenshot=icon_full.png "file://$PWD/icon_full.svg"`，再运行 `dart run flutter_launcher_icons` 生成两端图标。这个工具（0.14.4）会把 `ios/Runner.xcodeproj/project.pbxproj` 里的 `ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS` 错改成 `AppIcon`，生成后把这个文件还原。iOS 主屏上的名字是“什么鬼天气”（`CFBundleDisplayName`）。
 
+### 推送（2026-12-01）
+
+- 推什么：
+  - 早安播报（`app/Console/Commands/SendMorningBrief.php`，`weather:morning` 每分钟跑）：本地时间到了用户设的点，按常驻城市推“广州 20° · 伞：带 · 秋裤：不穿”+ 一句吐槽；严肃模式改推预警原文的标题，正文写发布单位和发布时间，不吐槽。按城市分批，同城的人共用一次天气。一天最多推一次（`users.morning_sent_on`，改了推送时间也不会再推一遍）。不打扰：连续 7 天没打开 App 的，改成每周一次（距上一次早安播报满 7 天才推），打开 App 以后第二天恢复每天推。
+  - 预警（`app/Console/Commands/SendWeatherAlerts.php`，`weather:alerts` 每 5 分钟跑，预警缓存也是 5 分钟）：查大家常驻城市的预警，新出现的黄色及以上预警（严肃模式那几种，规则在 `app/Support/Warnings.php`）给开着“预警推送”的人推一次。标题照登预警原文的标题，正文写发布单位和发布时间；点开回首页翻到那个城市（严肃模式里有全文）。同一条预警只给同一个人推一次（`alert_pushes`，30 天后 `alerts:prune` 删）；预警更新时和风会换编号、写明替换了哪条：升级了（黄 → 橙）才再推，颜色没变、降级了不推。预警不受 22:00–07:00 的限制。
+  - 关心群提醒和“收到 ♥”回执（`CareService`）：发提醒时立刻推一次，晚上排队的由 `care:deliver` 每分钟推；规则见上面“合规与规则”。
+- 后端：共用包 `packages/php/series-push`（和狗后端同一套；iOS 直连苹果 APNs，安卓走阿里云移动推送 EMAS），`config/push.php` 按 `.env` 选驱动，默认 `log` 只写日志，测试锁成 `log`。`app/Services/PushService.php` 给一个人登记的所有手机发；苹果说设备号失效了就删（阿里云的推送接口不会说设备号失效，卸载了也照样回成功，安卓的设备号只在退出登录、注销、换账号登录时删）。共用包 2026-12-01 起把 `collapseKey` 在安卓上也用上了（阿里云的 `AndroidNotificationNotifyId`，相同的新通知盖掉旧的）。推送种类就是安卓的通知渠道，在 `app/Support/PushChannels.php`（`morning` / `alert` / `care`，Flutter 测试会和安卓 `PushPlugin.kt` 对一遍）；推送数据里的 `type`（`morning`、`alert`、`care_reminder`、`care_ack`）决定点开去哪页（App 的 `lib/core/push_target.dart`，测试会查后端每种 `type` 都有去处）。
+- 最近打开日期：登录了的人调要登录的接口、或者带着登录查天气，就记下今天（用户本地日期，只记日期，`users.last_opened_on`，中间件 `app/Http/Middleware/RecordAppOpen.php`；登录也算）。桌面小组件不带登录，不算。
+- App：登录了、同意了隐私政策才登记设备号（`PUT me/push-device`，后端 `push_devices` 表），之后每次打开 App 登记一次（不弹授权框）；退出登录先删设备号（`DELETE me/push-device`），注销时后端连账号一起删。什么时候问通知权限（“用到时才要”，和狗 App 一样）：建关心群、进关心群时；设置里打开早安播报或预警推送时；设置的推送那里，这台手机没开通知时有一行提示和按钮（没问过的弹系统授权框，拒绝过的去系统设置）。打开 App、登录时都不问。点开推送：早安播报、预警回首页翻到那个城市并重新取天气；家人的提醒打开关心群“收到的”；“收到 ♥”回执打开那个群（`lib/app.dart` 的 `openPush`）。
+- iOS：`ios/Runner/PushPlugin.swift`，直连苹果推送，不用第三方 SDK。它也是通知中心的代理（`AppDelegate` 启动时设好，点推送冷启动时那一条也接得到）：App 开着时照样弹横幅；点开的推送交给 Flutter，Flutter 还没准备好时先放着、等它来要。`Runner.entitlements` 的 `aps-environment` 现在是 development，上架打包时 Xcode 会换成 production。隐私清单 `ios/Runner/PrivacyInfo.xcprivacy` 2026-12-01 新加（推送设备号、最近打开日期，以及原来就有的手机号、城市、导入的形象、关心群）。
+- 安卓：`PushPlugin.kt` + `MainApplication.kt` + `PushReceiver.kt`，阿里云推送 SDK 4.0.1（从阿里云的 Maven 仓库拉，和狗 App 同一个版本），同意隐私政策之前不初始化；登录后登记过推送的手机打开 App 时才初始化。SDK 4.x 收到推送后要交给 App 里注册的 `MessageReceiver`（就是 `PushReceiver`）才画得出通知，点开通知时也是它把推送数据交回来。通知渠道三个：早安播报 `morning`、天气预警 `alert`、关心提醒 `care`，用户能在系统设置里分别关；状态栏小图标用单色的那张图标。
+- 要自己配的东西（没配时后端只写日志，安卓不初始化推送）：
+  1. 苹果：推送密钥 .p8（苹果开发者后台 Keys 里建，勾 Apple Push Notifications service；和狗 App 用同一把也行），文件放服务器上，`.env` 填 `PUSH_IOS_DRIVER=apns`、`APNS_KEY_ID`、`APNS_TEAM_ID`、`APNS_KEY_PATH`（`APNS_BUNDLE_ID` 默认就是 `com.zwjsg.shenmeTianqi`）；用 Xcode 直接装到手机上的开发包要 `APNS_SANDBOX=true`。App ID `com.zwjsg.shenmeTianqi` 要有 Push Notifications 能力（Xcode 自动签名时会跟着 `aps-environment` 加上）。
+  2. 阿里云移动推送：控制台给天气单独建一个安卓应用（包名 `com.zwjsg.shenme_tianqi`），拿 AppKey、AppSecret：编译 App 时写在 `apps/shenme_tianqi/android/local.properties` 的 `emas.appKey`、`emas.appSecret`（不进仓库）；服务器 `.env` 填 `PUSH_ANDROID_DRIVER=emas`、`ALIYUN_PUSH_APP_KEY`，AccessKey 用只给移动推送权限的 RAM 子账号（`ALIYUN_PUSH_ACCESS_KEY_ID`、`ALIYUN_PUSH_ACCESS_KEY_SECRET`，可以和狗后端用同一个子账号）。
+  3. 服务器上要跑定时任务（`php artisan schedule:run` 每分钟一次），早安播报、预警、晚上排队的关心提醒都靠它。
+  4. 国内安卓厂商通道（小米、华为、荣耀、OPPO、vivo）这次没接：App 被杀掉以后收不到，以后在阿里云控制台填各家的参数、App 里加辅助通道依赖。
+
 ### 配置
 
 `.env` 里填和风天气的 API Host 和 Key（控制台 → 项目 → 凭据）：
@@ -248,12 +267,13 @@ iOS 屏幕使用时间（技术验证中）：
 ```
 QWEATHER_HOST=xxxxxx.re.qweatherapi.com
 QWEATHER_KEY=你的key
-PUSH_DRIVER=log      # 推送先写日志，上线前接统一推送 / 厂商通道 / APNs
+PUSH_IOS_DRIVER=log       # 推送：开发用 log 只写日志；上线 iOS 填 apns、安卓填 emas，见上面“推送”
+PUSH_ANDROID_DRIVER=log
 GOU_API_BASE=http://127.0.0.1:8000/api/v1   # 导入形象：狗后端地址
 SERIES_EXPORT_KEY=和狗后端一样的随机串
 ```
 
-定时任务（`routes/console.php`）：`care:deliver` 每分钟推送到点的提醒；`weather:morning` 每分钟找到点的用户发早安播报；`weather:rain-soon` 每 10 分钟看开着变天提醒的人常驻城市的分钟级降水（一小时内要下、现在没下才推，3 小时一次、一天最多 2 次、本地 7–22 点）；`weather:board` 每天 7:20（北京时间）算全国鬼天气榜；`care:prune` 每天删 30 天前的提醒记录；`analytics:prune` 每天删 400 天前的匿名统计。本地调试用 `php artisan schedule:work`。
+定时任务（`routes/console.php`）：`care:deliver` 每分钟推送到点的提醒；`weather:morning` 每分钟找到点的用户发早安播报；`weather:alerts` 每 5 分钟推新出现的黄色及以上预警；`weather:rain-soon` 每 10 分钟看开着变天提醒的人常驻城市的分钟级降水（一小时内要下、现在没下才推，3 小时一次、一天最多 2 次、本地 7–22 点）；`weather:board` 每天 7:20（北京时间）算全国鬼天气榜；`care:prune` 每天删 30 天前的提醒记录，`alerts:prune` 每天删 30 天前的预警推送记录，`analytics:prune` 每天删 400 天前的匿名统计；`cities:prune` 每小时清到期的临时城市。本地调试用 `php artisan schedule:work`。拉了新代码要跑一次 `php artisan migrate`（2026-12-01 推送加了 `push_devices`、`alert_pushes` 和 `users` 的两个日期，去掉了没用过的 `users.push_token`；第二版加了预设脸、变天提醒开关、文案、图鉴、鬼天气榜、管理员和统计的表）。
 
 管理后台（2026-12-01，和狗后端一样是 Filament 5，`/admin`）：先 `php artisan migrate`，再 `php artisan admin:create <邮箱>` 建管理员。首页是需求文档里的数（活跃、新装、次日和七日留存、早安推送打开率的估算、决策卡点开率、晒卡率、看榜的比例，关心群拉新、提醒回执率、群静音率、关掉早安播报的比例、毒舌档位分布）；用户只读、手机号打码，只能清昵称；关心群只能重置群名、解散；吐槽文案能增删改，用户投稿在这里审核（左边菜单上的数字是待审核的条数）。
 
@@ -266,6 +286,7 @@ SERIES_EXPORT_KEY=和狗后端一样的随机串
 | GET | `widget/{locationId}?unit=&adm=` | 桌面小组件的精简天气（不用登录、不带吐槽；温度和句子按 `unit` 写好；严肃模式给第一条预警的标题、发布单位和时间） |
 | POST | `avatar/import` | 凭“再玩我是狗”的导出码取一次卡通形象（不用登录，返回 base64 的 PNG） |
 | DELETE | `me/avatar` | 用回默认形象，删掉服务端存的形象 |
+| PUT / DELETE | `me/push-device` | 登记、删掉这台手机的推送设备号（`platform` 是 `ios` / `android`，`token` 是苹果的 deviceToken 或阿里云推送的 deviceId） |
 | GET / POST | `cities` | 关注的城市（不限个数，只有 50 个的防刷上限；第一个长期关注的自动设为常驻；带 `expires_at` 是临时城市，到点不再返回） |
 | PATCH / DELETE | `cities/{id}` | 设为常驻、临时改长期（`expires_at: null`） / 删除 |
 | GET / POST | `care-groups` | 我的关心群 / 建群 |
@@ -307,12 +328,12 @@ iOS：最低 iOS 15（Xcode 27 不支持更低的版本，`Podfile` 的 post_ins
 - [ ] 技术验证：iOS 屏幕使用时间接口
 - [ ] 安卓的拍照形象（2026-11-27 做了）要在安卓真机上试
 - [ ] 在真机上试来电界面（安卓的来电页和铃声；iOS 的来电通知、铃声、屏蔽页的“接听”和“拒接”）
-- [ ] 推送（2026-11-27 做了）：配 APNs 密钥和阿里云移动推送，真机上收一次汪一下；接国内安卓厂商通道
+- [ ] 推送（2026-11-27 做了，2026-12-01 补上安卓显示通知的 `PushReceiver` 和点开打开群）：配 APNs 密钥和阿里云移动推送，真机上收一次汪一下（安卓看通知栏有没有、状态栏小图标对不对；两端点开都打开那个群，App 在后台时点、通知还在时把 App 划掉再点（冷启动）各试一次；iOS App 开着时弹不弹横幅，每晚结算提醒点开还是结算卡）；接国内安卓厂商通道
 - [ ] iPhone 用户的狗度先不共享给群组（苹果开发者协议 3.3.3(P)，2026-11-20 定），上架前再评估
 
 什么鬼天气：
 - [ ] 确认和风天气商用授权和数据来源资质
-- [ ] 推送（另一个会话在做：早安播报、预警推送、关心群提醒和回执接 `series-push`）；接好以后变天提醒才真的推得出去，点推送进来的地方记匿名统计的 `push_opened`
+- [ ] 推送（2026-12-01 做了：早安播报、预警、变天提醒、关心群提醒和回执，点推送进来记 `push_opened`）：配 APNs 密钥和阿里云移动推送（见上面“推送”），真机上收一次各种推送、点开看对不对；接国内安卓厂商通道；推送里配对方形象（需求文档写了，要 iOS 的通知扩展和安卓的大图样式，这次没做）
 - [ ] 吐槽文案扩充到上线时至少 300 条（现在 86 条；必须人工写，不能 AI 生成）：管理后台能直接写，也能审核用户投稿
 - [ ] 雷达图：和风没有雷达图接口，要换数据源（比如彩云）再做
 - [ ] 真机上试：定位（安卓、iPhone 的权限弹窗和大致位置）、分钟级降水、新形象和节气道具、鬼天气榜（要后端部署好、跑过 `weather:board`）
