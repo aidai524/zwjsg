@@ -19,7 +19,7 @@ class User extends Authenticatable
     protected $fillable = [
         'phone', 'wechat_openid', 'nickname', 'timezone', 'snark_level', 'temp_unit',
         'morning_push_on', 'morning_push_weekday', 'morning_push_weekend', 'alert_push_on',
-        'push_token', 'avatar_path',
+        'push_token', 'avatar_path', 'avatar_preset', 'rain_alert_on',
     ];
 
     protected $hidden = ['wechat_openid', 'avatar_path', 'push_token'];
@@ -30,6 +30,7 @@ class User extends Authenticatable
             'snark_level' => 'integer',
             'morning_push_on' => 'boolean',
             'alert_push_on' => 'boolean',
+            'rain_alert_on' => 'boolean',
         ];
     }
 
@@ -46,6 +47,11 @@ class User extends Authenticatable
     public function careGroups(): BelongsToMany
     {
         return $this->belongsToMany(CareGroup::class, 'care_group_members')->withTimestamps();
+    }
+
+    public function dexUnlocks(): HasMany
+    {
+        return $this->hasMany(DexUnlock::class);
     }
 
     public function displayName(): string

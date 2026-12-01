@@ -32,6 +32,9 @@ class WeatherBackdrop extends StatefulWidget {
         'smog' => BackdropKind.smog,
         'dust' => BackdropKind.dust,
         'humid' => BackdropKind.humid,
+        'hail' => BackdropKind.hail,
+        'sleet' => BackdropKind.sleet,
+        'fog' => BackdropKind.fog,
         _ => null,
       };
 
@@ -39,7 +42,7 @@ class WeatherBackdrop extends StatefulWidget {
   State<WeatherBackdrop> createState() => _WeatherBackdropState();
 }
 
-enum BackdropKind { sunny, hot, cloudy, lightRain, heavyRain, thunder, snow, wind, smog, dust, humid }
+enum BackdropKind { sunny, hot, cloudy, lightRain, heavyRain, thunder, snow, wind, smog, dust, humid, hail, sleet, fog }
 
 class _WeatherBackdropState extends State<WeatherBackdrop> with SingleTickerProviderStateMixin {
   late final AnimationController _clock = AnimationController(vsync: this, duration: WeatherBackdrop.period);
@@ -121,6 +124,31 @@ class BackdropPainter extends CustomPainter {
         _haze(canvas, size, t, color: _dust, alpha: 0.28);
       case BackdropKind.humid:
         _mist(canvas, size, t);
+      // 2026-12-01：冰雹（一颗颗冰粒砸下来）、雨夹雪（雨丝夹着雪花）、雾（一层白）
+      case BackdropKind.hail:
+        _clouds(canvas, size, t, count: 3, color: const Color(0xFFDCDCEC));
+        _hail(canvas, size, t);
+      case BackdropKind.sleet:
+        _rainDrops(canvas, size, t, count: 26, length: 12, alpha: 0.3, laps: 45);
+        _snowflakes(canvas, size, t);
+      case BackdropKind.fog:
+        _haze(canvas, size, t, color: Pop.white, alpha: 0.55);
+    }
+  }
+
+  /// 冰雹：白色的冰粒，比雪落得快，一圈 60 秒落 40 趟
+  void _hail(Canvas canvas, Size size, double t) {
+    final fill = Paint()..color = Pop.white.withValues(alpha: 0.9);
+    final edge = Paint()
+      ..color = const Color(0xFF8A93A3).withValues(alpha: 0.6)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    for (var i = 0; i < 28; i++) {
+      final x = rand(i, 1) * size.width;
+      final y = ((rand(i, 2) + t * 40) % 1) * (size.height + 40) - 20;
+      final r = 3 + rand(i, 3) * 3;
+      canvas.drawCircle(Offset(x, y), r, fill);
+      canvas.drawCircle(Offset(x, y), r, edge);
     }
   }
 

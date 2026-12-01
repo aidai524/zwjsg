@@ -5,7 +5,8 @@
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29" />
-    <!-- TODO 定位：首版先手动选城市；接入定位时只要粗略定位（区县级），不要精确定位 -->
+    <!-- 定位（2026-12-01）：只要粗略位置（区县级），不申请精确定位；点“用我的位置”时才弹授权，拒绝也能手动选城市 -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <application
         android:label="什么鬼天气"

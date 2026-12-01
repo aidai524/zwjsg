@@ -112,7 +112,7 @@ void main() {
 
   testWidgets('设置页能打开隐私政策', (tester) async {
     await openSettings(tester);
-    await tester.scrollUntilVisible(find.text('隐私政策'), 300);
+    await tester.scrollUntilVisible(find.text('隐私政策'), 300, scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('隐私政策'));
     await tester.pumpAndSettle();
     expect(find.text(PrivacyPage.summary), findsOneWidget);
@@ -120,7 +120,7 @@ void main() {
 
   testWidgets('设置页能打开开源许可：标题是中文的，头上是 App 名和版本', (tester) async {
     await openSettings(tester);
-    await tester.scrollUntilVisible(find.text('开源许可'), 300);
+    await tester.scrollUntilVisible(find.text('开源许可'), 300, scrollable: find.byType(Scrollable).first);
     await tester.ensureVisible(find.text('开源许可'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('开源许可'));

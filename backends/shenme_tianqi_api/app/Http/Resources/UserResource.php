@@ -22,7 +22,9 @@ class UserResource extends JsonResource
             'morning_push_weekday' => substr((string) $this->morning_push_weekday, 0, 5),
             'morning_push_weekend' => substr((string) $this->morning_push_weekend, 0, 5),
             'alert_push_on' => $this->alert_push_on,
+            'rain_alert_on' => (bool) ($this->rain_alert_on ?? true),
             'avatar_url' => $this->avatarUrl(),
+            'avatar_preset' => $this->avatar_preset,
             'home_city' => $this->whenLoaded('homeCity', fn () => $this->homeCity ? new CityResource($this->homeCity) : null),
             'today' => $this->localToday(),
         ];

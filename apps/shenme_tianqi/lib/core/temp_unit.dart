@@ -20,4 +20,7 @@ enum TempUnit {
 
   /// 显示用，例如“23°”
   String deg(int c) => '${convert(c)}°';
+
+  /// 温差（不加 32）显示用，例如温差 15° 在华氏度下是“27°”
+  String delta(int c) => '${this == TempUnit.celsius ? c : (c * 9 / 5).round()}°';
 }

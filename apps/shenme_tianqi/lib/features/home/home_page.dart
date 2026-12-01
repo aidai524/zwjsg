@@ -6,6 +6,7 @@ import '../../core/app_state.dart';
 import '../../core/models.dart';
 import '../../core/scene.dart';
 import '../../widgets/common.dart';
+import '../dex/dex_page.dart';
 import 'serious_view.dart';
 import 'weather_backdrop.dart';
 import 'weather_view.dart';
@@ -24,14 +25,33 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// 城市多了小圆点放不下，换成“3 / 12”
   static const maxDots = 8;
 
+  /// 正在弹图鉴解锁，别叠着弹
+  bool _celebrating = false;
+
+  /// 刚解锁的图鉴：看的城市不在预警里时一个个弹（预警时先攒着）
+  Future<void> _celebrate(AppState state, WeatherData? w) async {
+    if (_celebrating || w == null || w.serious || state.freshDex.isEmpty) return;
+    _celebrating = true;
+    try {
+      while (mounted && state.freshDex.isNotEmpty) {
+        await showDexUnlocked(context, state.freshDex.first);
+      }
+    } finally {
+      _celebrating = false;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _pages = PageController(initialPage: AppScope.read(context).currentCity);
     WidgetsBinding.instance.addObserver(this);
-    // 到期的临时城市清掉
+    // 到期的临时城市清掉；记一次打开（匿名统计，没同意隐私政策、关掉了都不记），顺便交上去
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) AppScope.read(context).pruneExpiredCities();
+      if (!mounted) return;
+      final app = AppScope.read(context);
+      app.pruneExpiredCities();
+      app.analytics.recordOpen().then((_) => app.analytics.flush());
     });
   }
 
@@ -45,7 +65,11 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
   /// 隔天回到前台时，到期的临时城市也要清掉
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && mounted) AppScope.read(context).pruneExpiredCities();
+    if (state != AppLifecycleState.resumed || !mounted) return;
+    final app = AppScope.read(context);
+    app.pruneExpiredCities();
+    // 匿名使用统计：隔天回到前台也算打开一次，顺便交上去
+    app.analytics.recordOpen().then((_) => app.analytics.flush());
   }
 
   @override
@@ -58,9 +82,10 @@ class _HomePageState extends State<HomePage> with WidgetsBindingObserver {
     final w = state.weatherOf(current.locationId);
     final bg = w == null ? Pop.paper : (w.serious ? Pop.gray : sceneColor(w.cond, w.outfitKey));
 
-    // 从城市页回来时跳到选中的城市
+    // 从城市页回来时跳到选中的城市；有刚解锁的图鉴就弹一下
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_pages.hasClients && _pages.page?.round() != index) _pages.jumpToPage(index);
+      if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) _celebrate(state, w);
     });
 
     return AnimatedContainer(
