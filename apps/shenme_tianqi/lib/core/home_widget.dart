@@ -88,7 +88,7 @@ class HomeWidgetSync {
   /// 记录目录里的形象图画的是哪个形象（见 [WidgetImages]）
   static const versionFile = WidgetImages.versionFile;
 
-  /// 要画的形象：6 档衣服 × 10 种天气，加上预警时举着伞的一张（严肃模式不分衣服档），共 61 张
+  /// 要画的形象：6 档衣服 × 13 种天气，加上预警时举着伞的一张（严肃模式不分衣服档），共 79 张（2026-12-01 多了冰雹、雨夹雪、雾）
   static final List<(WeatherTemp, WeatherCond)> avatarStates = [
     for (final t in WeatherTemp.values)
       for (final c in WeatherCond.values)
@@ -152,18 +152,19 @@ class HomeWidgetSync {
     if (dir == null) return;
     final png = state.avatarPng;
     final sticker = state.avatar;
-    // 签名 = 画法版本 + 形象原图的指纹；对得上、图也都在就不重画（卸载重装时目录会被清空）
+    final preset = state.avatarPreset;
+    // 签名 = 画法版本 + 形象原图的指纹（没导入照片形象时是挑的那张预设脸）；对得上、图也都在就不重画（卸载重装时目录会被清空）
     final drew = await WidgetImages.sync(
       dir: dir,
-      signature: 'v$weatherAvatarArtVersion:${png == null ? 'default' : WidgetImages.fingerprint(png)}',
+      signature: 'v$weatherAvatarArtVersion:${png == null ? 'default-${preset.name}' : WidgetImages.fingerprint(png)}',
       images: {
         for (final (t, c) in avatarStates)
-          fileName(t, c): () => renderWeatherAvatar(temp: t, cond: c, sticker: sticker, pixels: avatarPixels),
+          fileName(t, c): () => renderWeatherAvatar(temp: t, cond: c, sticker: sticker, preset: preset, pixels: avatarPixels),
       },
-      stale: () => !identical(state.avatarPng, png),
+      stale: () => !identical(state.avatarPng, png) || state.avatarPreset != preset,
     );
     // 画到一半形象又换了：这一轮作废，再来一轮
-    if (!identical(state.avatarPng, png)) {
+    if (!identical(state.avatarPng, png) || state.avatarPreset != preset) {
       _again = true;
       return;
     }

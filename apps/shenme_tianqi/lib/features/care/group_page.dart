@@ -229,7 +229,7 @@ class _MemberCard extends StatelessWidget {
           // 自己用手机上的形象；别人导入过形象的，从服务端下载
           m.isMe
               ? MyWeatherAvatar(temp: avatarTemp, cond: avatarCond, size: 72)
-              : MemberWeatherAvatar(avatarUrl: m.avatarUrl, temp: avatarTemp, cond: avatarCond, size: 72),
+              : MemberWeatherAvatar(avatarUrl: m.avatarUrl, preset: m.avatarPreset, temp: avatarTemp, cond: avatarCond, size: 72),
           const SizedBox(width: 10),
           Expanded(
             child: Column(

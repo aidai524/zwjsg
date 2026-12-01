@@ -4,11 +4,13 @@ import 'package:go_router/go_router.dart';
 import 'package:pop_ui/pop_ui.dart';
 
 import 'core/app_state.dart';
+import 'features/board/board_page.dart';
 import 'features/card/weather_card_page.dart';
 import 'features/care/care_page.dart';
 import 'features/care/group_page.dart';
 import 'features/cities/cities_page.dart';
 import 'features/cities/city_search_page.dart';
+import 'features/dex/dex_page.dart';
 import 'features/home/decision_page.dart';
 import 'features/home/home_page.dart';
 import 'features/home/weather_detail_page.dart';
@@ -16,6 +18,7 @@ import 'features/login/login_page.dart';
 import 'features/onboarding/welcome_page.dart';
 import 'features/privacy/consent_page.dart';
 import 'features/privacy/privacy_page.dart';
+import 'features/quips/quip_submit_page.dart';
 import 'features/settings/settings_page.dart';
 
 class ShenmeTianqiApp extends StatefulWidget {
@@ -84,6 +87,10 @@ GoRouter buildRouter(AppState state) {
         builder: (_, s) => CarePage(initialTab: s.uri.queryParameters['tab'] == 'inbox' ? 1 : 0),
       ),
       GoRoute(path: '/care/:id', builder: (_, s) => GroupPage(groupId: int.parse(s.pathParameters['id']!))),
+      // 2026-12-01：天气图鉴、全国鬼天气榜、投稿吐槽
+      GoRoute(path: '/dex', builder: (_, __) => const DexPage()),
+      GoRoute(path: '/board', builder: (_, __) => const BoardPage()),
+      GoRoute(path: '/quips/submit', builder: (_, __) => const QuipSubmitPage()),
     ],
   );
 }

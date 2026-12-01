@@ -5,31 +5,44 @@ import 'package:flutter/widgets.dart';
 
 import '../core/app_state.dart';
 
-/// 用户自己的天气形象：导入了“再玩我是狗”的形象，就用照片贴纸叠天气图层；没导入就用代码画的默认形象
+/// 用户自己的天气形象：导入了“再玩我是狗”的形象，就用照片贴纸叠天气图层；没导入就用代码画的 Q 版人（挑的那张预设脸）。
+/// [solarTerm] 是服务端给的节气（今天是节气才有），形象手里拿着节气的小东西
 class MyWeatherAvatar extends StatelessWidget {
-  const MyWeatherAvatar({super.key, required this.temp, required this.cond, this.size = 220});
+  const MyWeatherAvatar({super.key, required this.temp, required this.cond, this.size = 220, this.solarTerm});
 
   final WeatherTemp temp;
   final WeatherCond cond;
   final double size;
+  final SolarTerm? solarTerm;
 
   @override
   Widget build(BuildContext context) {
-    final sticker = AppScope.of(context).avatar;
+    final state = AppScope.of(context);
+    final sticker = state.avatar;
     return sticker == null
-        ? WeatherAvatar(temp: temp, cond: cond, size: size)
-        : PhotoWeatherAvatar(sticker: sticker, temp: temp, cond: cond, size: size);
+        ? WeatherAvatar(temp: temp, cond: cond, size: size, preset: state.avatarPreset, solarTerm: solarTerm)
+        : PhotoWeatherAvatar(sticker: sticker, temp: temp, cond: cond, size: size, solarTerm: solarTerm);
   }
 }
 
-/// 关心群里别人的天气形象：TA 导入过形象就下载下来叠天气图层；没导入、还没下载好、下载不到时用默认形象
+/// 关心群里别人的天气形象：TA 导入过形象就下载下来叠天气图层；没导入、还没下载好、下载不到时用 TA 挑的预设脸
 class MemberWeatherAvatar extends StatefulWidget {
-  const MemberWeatherAvatar({super.key, required this.avatarUrl, required this.temp, required this.cond, this.size = 72});
+  const MemberWeatherAvatar({
+    super.key,
+    required this.avatarUrl,
+    required this.temp,
+    required this.cond,
+    this.size = 72,
+    this.preset,
+  });
 
   final String? avatarUrl;
   final WeatherTemp temp;
   final WeatherCond cond;
   final double size;
+
+  /// TA 挑的预设脸（服务端只给名字）；认不出来就是呆毛
+  final String? preset;
 
   @override
   State<MemberWeatherAvatar> createState() => _MemberWeatherAvatarState();
@@ -63,7 +76,12 @@ class _MemberWeatherAvatarState extends State<MemberWeatherAvatar> {
       builder: (_, snap) {
         final sticker = snap.data;
         return sticker == null
-            ? WeatherAvatar(temp: widget.temp, cond: widget.cond, size: widget.size)
+            ? WeatherAvatar(
+                temp: widget.temp,
+                cond: widget.cond,
+                size: widget.size,
+                preset: AvatarPreset.byName(widget.preset) ?? AvatarPreset.fallback,
+              )
             : PhotoWeatherAvatar(sticker: sticker, temp: widget.temp, cond: widget.cond, size: widget.size);
       },
     );

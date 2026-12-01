@@ -4,12 +4,13 @@ import 'package:go_router/go_router.dart';
 import 'package:pop_ui/pop_ui.dart';
 
 import '../../core/app_state.dart';
+import '../../core/dex.dart';
 import '../../core/models.dart';
 import '../../core/scene.dart';
 import '../../widgets/common.dart';
 import '../../widgets/weather_avatars.dart';
 
-/// 普通模式：形象 + 吐槽 + 温度 + 四张决策卡，下面是进天气详情的入口
+/// 普通模式：形象 + 吐槽 + 温度 + 六张决策卡，下面是天气详情、全国鬼天气榜、天气图鉴的入口
 class WeatherView extends StatelessWidget {
   const WeatherView({super.key, required this.city, required this.weather});
 
@@ -21,6 +22,7 @@ class WeatherView extends StatelessWidget {
     final w = weather;
     final state = AppScope.of(context);
     final unit = state.tempUnit;
+    final term = SolarTerm.byName(w.solarTerm);
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -31,7 +33,7 @@ class WeatherView extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            MyWeatherAvatar(temp: weatherTempFromKey(w.outfitKey), cond: weatherCondFromKey(w.cond), size: 170),
+            MyWeatherAvatar(temp: weatherTempFromKey(w.outfitKey), cond: weatherCondFromKey(w.cond), solarTerm: term, size: 170),
             const SizedBox(width: 8),
             Expanded(child: _QuipBubble(w.quip ?? w.outfitLabel)),
           ],
@@ -57,6 +59,19 @@ class WeatherView extends StatelessWidget {
             ),
           ],
         ),
+        // 节气那天：形象手里拿着节气的小东西，这里说一声是什么
+        if (term != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: Pop.card(color: Pop.softYellow, shadow: false, radius: 14),
+                child: Text('今天${term.label}，手里拿着${term.prop}', style: const TextStyle(fontWeight: FontWeight.w800)),
+              ),
+            ),
+          ),
         const SizedBox(height: 20),
         const Row(
           children: [
@@ -78,13 +93,38 @@ class WeatherView extends StatelessWidget {
               _DecisionCard(
                 title: decisionTitles[k]!,
                 decision: w.decision(k),
-                onTap: () => context.push('/decision/$k?city=${city.locationId}'),
+                onTap: () {
+                  state.analytics.record('card_opened');
+                  context.push('/decision/$k?city=${city.locationId}');
+                },
               ),
           ],
         ),
         const SizedBox(height: 16),
         // 首页只到“今天的决定”；接下来 12 小时、未来 7 天、空气质量、湿度和风都在详情页（2026-11-19）
         _DetailEntry(onTap: () => context.push('/detail/${city.locationId}')),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: _SmallEntry(
+                title: '全国鬼天气榜',
+                subtitle: '今天哪儿最鬼',
+                icon: Icons.emoji_events_outlined,
+                onTap: () => context.push('/board'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _SmallEntry(
+                title: '天气图鉴',
+                subtitle: '已解锁 ${state.dexUnlocks.length} / ${kDex.length}',
+                icon: Icons.collections_bookmark_outlined,
+                onTap: () => context.push('/dex'),
+              ),
+            ),
+          ],
+        ),
         SourceNote('${w.attribution}${w.obsTime != null ? ' · ${hm(DateTime.parse(w.obsTime!).toLocal())} 更新' : ''}\n'
             '吐槽是我们说的，天气是气象台说的'),
         // 页面上有预警横幅时，和风要求原样显示接口给的来源（refer.sources）；“由和风天气驱动”只放在设置页
@@ -155,6 +195,46 @@ class _DecisionCard extends StatelessWidget {
               const Spacer(),
               Text(decision.label, style: const TextStyle(fontSize: 26, height: 1.1, fontWeight: FontWeight.w900)),
               Text(decision.reason, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 半宽的入口卡：全国鬼天气榜、天气图鉴
+class _SmallEntry extends StatelessWidget {
+  const _SmallEntry({required this.title, required this.subtitle, required this.icon, required this.onTap});
+
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Pop.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Pop.ink, width: 2)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+          child: Row(
+            children: [
+              Icon(icon, color: Pop.ink),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
+                    Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Pop.muted)),
+                  ],
+                ),
+              ),
             ],
           ),
         ),

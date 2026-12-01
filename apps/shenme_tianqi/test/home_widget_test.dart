@@ -87,7 +87,7 @@ void main() {
     expect(bridge.configs.single, isNull);
   });
 
-  testWidgets('画好 61 张形象图给小组件挑；形象没变不重画，换了形象重画', (tester) async {
+  testWidgets('画好 79 张形象图给小组件挑；形象没变不重画，换了形象重画', (tester) async {
     final dir = tempDir();
     final api = AvatarApi();
     final state = await newState(api: api);
@@ -96,10 +96,10 @@ void main() {
 
     await tester.runAsync(sync.sync);
     final names = dir.listSync().map((f) => f.uri.pathSegments.last).toSet();
-    expect(names, hasLength(62)); // 61 张图 + 版本记录
+    expect(names, hasLength(80)); // 79 张图（6 档衣服 × 13 种天气 + 举伞的一张）+ 版本记录
     expect(names, containsAll(['avatar_hot_sunny.png', 'avatar_freezing_snow.png', 'avatar_mild_light_rain.png', 'avatar_serious.png']));
     expect(names.where((n) => n.endsWith('.tmp')), isEmpty);
-    expect(File('${dir.path}/${HomeWidgetSync.versionFile}').readAsStringSync(), 'v$weatherAvatarArtVersion:default');
+    expect(File('${dir.path}/${HomeWidgetSync.versionFile}').readAsStringSync(), 'v$weatherAvatarArtVersion:default-ahoge');
     expect(bridge.reloads, 1);
 
     // 图是 360x360 的 PNG
@@ -123,13 +123,19 @@ void main() {
     expect(bridge.reloads, 2);
     final version = File('${dir.path}/${HomeWidgetSync.versionFile}').readAsStringSync();
     expect(version, startsWith('v$weatherAvatarArtVersion:'));
-    expect(version, isNot(endsWith(':default')));
+    expect(version, isNot(contains(':default')));
 
     // 用回默认形象：再重画
     await tester.runAsync(state.clearAvatar);
     await tester.runAsync(sync.sync);
     expect(bridge.reloads, 3);
-    expect(File('${dir.path}/${HomeWidgetSync.versionFile}').readAsStringSync(), 'v$weatherAvatarArtVersion:default');
+    expect(File('${dir.path}/${HomeWidgetSync.versionFile}').readAsStringSync(), 'v$weatherAvatarArtVersion:default-ahoge');
+
+    // 换一张预设脸：再重画
+    await tester.runAsync(() => state.setAvatarPreset(AvatarPreset.bob));
+    await tester.runAsync(sync.sync);
+    expect(bridge.reloads, 4);
+    expect(File('${dir.path}/${HomeWidgetSync.versionFile}').readAsStringSync(), 'v$weatherAvatarArtVersion:default-bob');
   });
 
   testWidgets('图被删了（比如重装）会补画', (tester) async {
@@ -145,7 +151,7 @@ void main() {
   });
 
   test('形象图的文件名用服务端的衣服档和天气状态', () {
-    expect(HomeWidgetSync.avatarStates, hasLength(61));
+    expect(HomeWidgetSync.avatarStates, hasLength(79));
     expect(HomeWidgetSync.fileName(WeatherTemp.cold, WeatherCond.heavyRain), 'avatar_cold_heavy_rain.png');
     expect(HomeWidgetSync.fileName(WeatherTemp.hot, WeatherCond.serious), 'avatar_serious.png');
   });

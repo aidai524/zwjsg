@@ -5,9 +5,12 @@ import UIKit
 class PluginsRegistrant: NSObject, FlutterPluginRegistrant {
   func register(with registry: FlutterPluginRegistry) {
     GeneratedPluginRegistrant.register(with: registry)
-    // 本 App 自己的原生插件：桌面小组件
+    // 本 App 自己的原生插件：桌面小组件、定位（只要大致位置）
     if let registrar = registry.registrar(forPlugin: "HomeWidgetPlugin") {
       HomeWidgetPlugin.register(with: registrar)
+    }
+    if let registrar = registry.registrar(forPlugin: "LocationPlugin") {
+      LocationPlugin.register(with: registrar)
     }
   }
 }
