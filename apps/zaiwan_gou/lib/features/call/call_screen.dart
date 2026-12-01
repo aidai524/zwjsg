@@ -230,8 +230,15 @@ class _CallScreenState extends State<CallScreen> with WidgetsBindingObserver {
     });
   }
 
+  /// 匿名统计（超时来电接了 / 拒了 / 放行了）；试一下来电不记
+  void _record(String event) {
+    if (call.preview) return;
+    AppScope.maybeOf(context)?.analytics.record(event);
+  }
+
   void _answer() {
     if (_phase != CallPhase.ringing) return;
+    _record('call_answered');
     HapticFeedback.mediumImpact();
     setState(() => _phase = CallPhase.talking);
     _connect();
@@ -239,6 +246,7 @@ class _CallScreenState extends State<CallScreen> with WidgetsBindingObserver {
 
   Future<void> _decline() async {
     if (_phase != CallPhase.ringing) return;
+    _record('call_declined');
     _ringTimer?.cancel();
     HapticFeedback.mediumImpact();
     backend.stopRing();
@@ -550,6 +558,7 @@ class _CallScreenState extends State<CallScreen> with WidgetsBindingObserver {
       _hangUp();
       return;
     }
+    _record('call_granted');
     // 说完那句再挂断（最多等 [CallScreen.grantedFor]）
     final took = await _say(_grantedLine, during: CallPhase.granted);
     if (!mounted) return;

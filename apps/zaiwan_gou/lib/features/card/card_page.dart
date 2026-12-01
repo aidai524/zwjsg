@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -51,6 +52,8 @@ class _CardPageState extends State<CardPage> {
       if (aiAvatar) png = AigcLabel.embed(png, producer: '再玩我是狗');
       await action(png);
       if (done != null) _toast(done);
+      // 匿名统计：结算卡分享率（存相册也算晒）
+      if (mounted) unawaited(AppScope.read(context).analytics.record('card_shared'));
     } on CardExportException catch (e) {
       _toast(e.message);
     } on PlatformException {

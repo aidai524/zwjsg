@@ -6,6 +6,7 @@ import '../core/app_state.dart';
 import '../core/breeds.dart';
 import '../core/evolution.dart';
 import '../features/card/card_page.dart';
+import 'breed_image.dart';
 import 'my_avatar.dart';
 
 /// 首次获得新犬种时弹解锁动画（需求文档 P0“犬种解锁”）；连续做人解锁进化形态也在这里弹（2026-11-26）。
@@ -128,7 +129,7 @@ class UnlockDialog extends StatelessWidget {
                     ),
                     clipBehavior: Clip.antiAlias,
                     alignment: Alignment.bottomCenter,
-                    child: MyAvatar(stage: breed.previewStage, size: 150, evolved: false),
+                    child: BreedImage(breed: breed, size: 150),
                   ),
                 ),
                 const SizedBox(height: 12),

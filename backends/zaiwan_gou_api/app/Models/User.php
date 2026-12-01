@@ -50,6 +50,12 @@ class User extends Authenticatable
         return $this->hasMany(UserBreed::class);
     }
 
+    /** 能收推送的设备 */
+    public function pushDevices(): HasMany
+    {
+        return $this->hasMany(PushDevice::class);
+    }
+
     /** 加入的群组 */
     public function dogGroups(): BelongsToMany
     {

@@ -22,7 +22,6 @@ class Breed {
     required this.rarity,
     required this.quip,
     required this.rule,
-    this.previewStage = 4,
   });
 
   final String key;
@@ -30,47 +29,41 @@ class Breed {
   final Rarity rarity;
   final String quip;
   final String rule;
-
-  /// 正式犬种素材出来前，用变狗阶段代替展示
-  final int previewStage;
 }
 
 /// 与后端 config/dog.php 的 breeds 保持一致
 const List<Breed> kBreeds = [
-  Breed(key: 'corgi', name: '柯基', rarity: Rarity.common, quip: '腿短，停不下来', rule: '短视频类使用最多', previewStage: 4),
-  Breed(key: 'husky', name: '哈士奇', rarity: Rarity.common, quip: '半夜不睡的拆家狗', rule: '23 点后使用占比最高', previewStage: 5),
-  Breed(key: 'chihuahua', name: '吉娃娃', rarity: Rarity.common, quip: '焦虑到发抖', rule: '拿起手机次数极高', previewStage: 2),
-  Breed(key: 'shiba', name: '社畜柴犬', rarity: Rarity.common, quip: '下班还在回消息', rule: '办公、通讯类使用最多', previewStage: 3),
-  Breed(key: 'collie', name: '边牧', rarity: Rarity.common, quip: '太聪明了，全用在游戏上', rule: '游戏类使用最多', previewStage: 3),
+  Breed(key: 'corgi', name: '柯基', rarity: Rarity.common, quip: '腿短，停不下来', rule: '短视频类使用最多'),
+  Breed(key: 'husky', name: '哈士奇', rarity: Rarity.common, quip: '半夜不睡的拆家狗', rule: '23 点后使用占比最高'),
+  Breed(key: 'chihuahua', name: '吉娃娃', rarity: Rarity.common, quip: '焦虑到发抖', rule: '拿起手机次数极高'),
+  Breed(key: 'shiba', name: '社畜柴犬', rarity: Rarity.common, quip: '下班还在回消息', rule: '办公、通讯类使用最多'),
+  Breed(key: 'collie', name: '边牧', rarity: Rarity.common, quip: '太聪明了，全用在游戏上', rule: '游戏类使用最多'),
   // 两种稀有犬种（2026-11-26 用户定）：一种靠罕见的刷法组合，一种靠自律
-  Breed(key: 'mutt', name: '串串', rarity: Rarity.rare, quip: '血统不纯，爱好很杂', rule: '同一天里短视频、游戏、聊天办公三样各占两成以上', previewStage: 3),
+  Breed(key: 'mutt', name: '串串', rarity: Rarity.rare, quip: '血统不纯，爱好很杂', rule: '同一天里短视频、游戏、聊天办公三样各占两成以上'),
   Breed(
     key: 'retriever',
     name: '金毛寻回犬',
     rarity: Rarity.rare,
     quip: '每天叼回一点自己',
     rule: '连续 4 天一天比一天刷得少（算到昨天），今天还没做回人',
-    previewStage: 1,
   ),
-  Breed(key: 'wolf', name: '狼', rarity: Rarity.legend, quip: '自由的野狼，不认主人', rule: '连续 7 天做人', previewStage: 0),
+  Breed(key: 'wolf', name: '狼', rarity: Rarity.legend, quip: '自由的野狼，不认主人', rule: '连续 7 天做人'),
   // 节日限定（2026-11-27 用户定，见 festivals.dart）：节日那几天变狗就是它，每年这几天才有
-  Breed(key: 'flag', name: '立flag犬', rarity: Rarity.limited, quip: '新年第一天，flag 就倒了', rule: '元旦（1 月 1 日）变狗', previewStage: 3),
+  Breed(key: 'flag', name: '立flag犬', rarity: Rarity.limited, quip: '新年第一天，flag 就倒了', rule: '元旦（1 月 1 日）变狗'),
   Breed(
     key: 'wangcai',
     name: '旺财',
     rarity: Rarity.limited,
     quip: '过年守着手机看家，名副其实的旺财',
     rule: '春节（除夕到正月初六）变狗',
-    previewStage: 4,
   ),
-  Breed(key: 'single', name: '单身狗', rarity: Rarity.limited, quip: '七夕还在刷手机，懂的都懂', rule: '七夕（农历七月初七）变狗', previewStage: 3),
+  Breed(key: 'single', name: '单身狗', rarity: Rarity.limited, quip: '七夕还在刷手机，懂的都懂', rule: '七夕（农历七月初七）变狗'),
   Breed(
     key: 'tiangou',
     name: '天狗',
     rarity: Rarity.limited,
     quip: '中秋不看月亮看手机，月亮都被你吃了',
     rule: '中秋（农历八月十五）变狗',
-    previewStage: 5,
   ),
 ];
 

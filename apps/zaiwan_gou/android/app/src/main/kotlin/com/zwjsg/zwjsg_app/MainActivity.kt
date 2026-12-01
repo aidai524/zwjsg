@@ -20,6 +20,8 @@ class MainActivity : FlutterActivity() {
         HomeWidgetChannel.register(this, flutterEngine.dartExecutor.binaryMessenger)
         call = CallPlugin(this, flutterEngine.dartExecutor.binaryMessenger)
         cartoon = CartoonPlugin(this, flutterEngine.dartExecutor.binaryMessenger)
+        // 推送（汪一下）：阿里云移动推送的设备号
+        PushPlugin(this, flutterEngine.dartExecutor.binaryMessenger)
     }
 
     @Deprecated("相机页、选图器的结果还是走 onActivityResult（FlutterActivity 不是 ComponentActivity）")

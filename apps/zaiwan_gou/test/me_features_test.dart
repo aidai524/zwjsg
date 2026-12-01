@@ -215,7 +215,10 @@ void main() {
       await pumpApp(tester, {'onboarded': true});
       await go(tester, '/me');
 
+      // 列表会先把屏幕下面一点的行建出来：滚到能看见再点
       await tester.scrollUntilVisible(find.text('开源许可'), 300);
+      await tester.ensureVisible(find.text('开源许可'));
+      await tester.pump();
       await tester.tap(find.text('开源许可'));
       // 许可在后台读，转圈停不下来：只往前走几帧
       await tester.pump();

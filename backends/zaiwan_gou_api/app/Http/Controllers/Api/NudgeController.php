@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Jobs\SendNudgePush;
 use App\Models\DogGroup;
 use App\Models\Nudge;
 use App\Models\User;
@@ -13,7 +14,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * 汪一下：叫群里的狗友放下手机。同一个人每天最多汪同一个人 2 次。
- * 推送通道还没接，对方下次打开 App 时看到；对方关掉了汪一下的，照样记下但不给对方看，发的人看不出区别。
+ * 2026-11-27 起推送给对方（SendNudgePush，回了响应再推）；对方下次打开 App 也会看到。
+ * 对方关掉了汪一下的，照样记下但不推、不给对方看，发的人看不出区别。
  */
 class NudgeController extends Controller
 {
@@ -38,12 +40,15 @@ class NudgeController extends Controller
             return response()->json(['message' => "今天已经汪过 TA {$per} 次了，明天再说"], 429);
         }
 
-        Nudge::create([
+        $nudge = Nudge::create([
             'dog_group_id' => $dogGroup->id,
             'sender_id' => $sender->id,
             'recipient_id' => $recipient->id,
             'suppressed' => (bool) $recipient->pivot->mute_nudges,
         ]);
+        if (! $nudge->suppressed) {
+            SendNudgePush::dispatchAfterResponse($nudge->id);
+        }
 
         return response()->json(['nudges_left' => $this->groups->nudgesLeft($sender, $recipient)], 201);
     }

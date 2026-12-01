@@ -89,7 +89,49 @@ enum ScreenTimeStore {
     return f.string(from: Date())
   }
 
+  // MARK: 按类别判定犬种（2026-11-27）
+  // 苹果不告诉 App 用的是哪类 App：用户在 App 里分别选出自己刷短视频、玩游戏、聊天办公的 App，
+  // 每类用到了哪个时长档（15 分钟、30 分钟……）由监控扩展记下，Flutter 按 breeds.dart 的规则判定犬种。只在手机上用，不上传
+
+  /// 三类：和 Flutter 的 BreedCategory 一致（video、game、work）
+  static let breedKinds = ["video", "game", "work"]
+
+  /// 每类的时长档（分钟）：到了就记下来，是下限
+  static let categorySteps = [15, 30, 45, 60, 90, 120, 180, 240]
+
+  /// 某类到了 m 分钟的事件叫 cat.<类>.<m>
+  static func categoryEventName(_ kind: String, _ minutes: Int) -> DeviceActivityEvent.Name { .init("cat.\(kind).\(minutes)") }
+
+  static func categoryEvent(of event: DeviceActivityEvent.Name) -> (kind: String, minutes: Int)? {
+    let parts = event.rawValue.split(separator: ".")
+    guard parts.count == 3, parts[0] == "cat", let minutes = Int(parts[2]) else { return nil }
+    return (String(parts[1]), minutes)
+  }
+
+  /// 今天每类到过的最高时长档（分钟）。记录还停在前一天时是空的
+  static var categoryMinutesToday: [String: Int] {
+    guard let d = defaults, d.string(forKey: Key.categoryDay) == today() else { return [:] }
+    return d.dictionary(forKey: Key.categoryMinutes) as? [String: Int] ?? [:]
+  }
+
+  /// 只升不降
+  static func recordCategory(_ kind: String, _ minutes: Int) {
+    guard let d = defaults else { return }
+    var current = categoryMinutesToday
+    current[kind] = max(current[kind] ?? 0, minutes)
+    d.set(today(), forKey: Key.categoryDay)
+    d.set(current, forKey: Key.categoryMinutes)
+  }
+
+  /// 主 App 重新开始监控时：今天每类从 0 重新算（iOS 17.4 起会把今天已经用掉的补算回来）
+  static func resetCategoriesToday() {
+    defaults?.set(today(), forKey: Key.categoryDay)
+    defaults?.set([String: Int](), forKey: Key.categoryMinutes)
+  }
+
   private enum Key {
+    static let categoryDay = "categoryDay"
+    static let categoryMinutes = "categoryMinutes"
     static let day = "day"
     static let stage = "stage"
     static let goal = "goalMinutes"

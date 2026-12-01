@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:pop_ui/pop_ui.dart';
 
 import 'call_gate.dart';
+import 'app_hooks.dart';
 import 'nudge_listener.dart';
 import 'unlock_celebration.dart';
 
@@ -23,7 +24,7 @@ class TabShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: UnlockListener(child: NudgeListener(child: CallGate(child: shell))),
+      body: AppHooks(child: UnlockListener(child: NudgeListener(child: CallGate(child: shell)))),
       bottomNavigationBar: Container(
         decoration: const BoxDecoration(
           color: Pop.white,

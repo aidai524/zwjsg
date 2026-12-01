@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:avatar_engine/avatar_engine.dart' show BreedArt;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -82,6 +83,13 @@ void main() {
       for (final b in kBreeds) [b.key, b.name, b.rarity.name, b.quip, b.rule],
     ]);
     expect(kBreeds.where((b) => b.rarity == Rarity.rare).map((b) => b.key), ['mutt', 'retriever']);
+  });
+
+  test('每种狗都有自己的画（avatar_engine 的 BreedArt），名字和犬种 key 一一对应', () {
+    expect(kBreeds.map((b) => b.key).toSet(), BreedArt.values.map((a) => a.name).toSet());
+    for (final b in kBreeds) {
+      expect(BreedArt.byName(b.key), isNotNull, reason: b.key);
+    }
   });
 
   group('安卓：从系统补上前几天以后，今天变金毛寻回犬', () {

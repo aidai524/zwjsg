@@ -2,6 +2,8 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // 阿里云移动推送（汪一下）的 SDK
+        maven { url = uri("https://maven.aliyun.com/nexus/content/repositories/releases/") }
     }
 }
 

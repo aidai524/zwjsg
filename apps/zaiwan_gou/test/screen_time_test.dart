@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -7,6 +9,12 @@ import 'package:zwjsg_app/core/dog_meter.dart';
 import 'package:zwjsg_app/core/screen_time_channel.dart';
 
 void main() {
+  test('iPhone 判犬种的三类和原生 ScreenTimeStore.breedKinds 一致（名字、顺序）', () {
+    final swift = File('ios/ScreenTimeMonitor/ScreenTimeStore.swift').readAsStringSync();
+    final kinds = RegExp(r'breedKinds = \[([^\]]*)\]').firstMatch(swift)![1]!;
+    expect(RegExp(r'"(\w+)"').allMatches(kinds).map((m) => m[1]).toList(), BreedCategory.values.map((c) => c.name).toList());
+  });
+
   test('阶段阈值按每日目标折算成分钟', () {
     expect(ScreenTimeChannel.thresholdMinutes(180), [54, 108, 162, 216, 270]);
     expect(ScreenTimeChannel.thresholdMinutes(10), [3, 6, 9, 12, 15]);
