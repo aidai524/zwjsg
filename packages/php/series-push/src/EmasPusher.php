@@ -62,7 +62,10 @@ final class EmasPusher implements Pusher
         return PushResult::Failed;
     }
 
-    /** Push 接口的参数：给一个设备发通知，App 不在线时先存着，过期不发；点开打开 App */
+    /**
+     * Push 接口的参数：给一个设备发通知，App 不在线时先存着，过期不发；点开打开 App。
+     * [PushMessage::$collapseKey] 换成通知的 NotifyId（相同的新通知盖掉旧的），和 iOS 的 apns-collapse-id 一个意思
+     */
     public static function query(string $appKey, string $deviceId, PushMessage $message, int $now): array
     {
         return array_filter([
@@ -74,10 +77,17 @@ final class EmasPusher implements Pusher
             'Title' => $message->title,
             'Body' => $message->body,
             'AndroidNotificationChannel' => $message->channel,
+            'AndroidNotificationNotifyId' => $message->collapseKey !== null ? (string) self::notifyId($message->collapseKey) : null,
             'AndroidOpenType' => 'APPLICATION',
             'AndroidExtParameters' => $message->data ? json_encode($message->data, JSON_UNESCAPED_UNICODE) : null,
             'StoreOffline' => 'true',
             'ExpireTime' => gmdate('Y-m-d\TH:i:s\Z', $now + $message->ttlSeconds),
         ], fn ($v) => $v !== null);
+    }
+
+    /** NotifyId 是 32 位正整数：同一个 collapseKey 每次算出来都一样 */
+    public static function notifyId(string $collapseKey): int
+    {
+        return crc32($collapseKey) & 0x7FFFFFFF;
     }
 }
