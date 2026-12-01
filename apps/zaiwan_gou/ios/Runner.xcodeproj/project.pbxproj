@@ -10,6 +10,7 @@
 		04D0D60F33C15106C89A71AF /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = FD63C2AA95D7D7FA60F70E16 /* Pods_RunnerTests.framework */; };
 		05876135EA3525295D8BDFFF /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4137344AA6C3FE0FBB225000 /* Foundation.framework */; };
 		0775F19C9D01D9E11735BA83 /* CallPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02F848BDAA7B90784EBE6E5E /* CallPlugin.swift */; };
+		80EB9A442E01E30DAF2BCD5A /* PushPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 489737965E36A909110BAEC3 /* PushPlugin.swift */; };
 		0E377AA7A7619E488B10DF57 /* ShieldIcon.png in Resources */ = {isa = PBXBuildFile; fileRef = FB5DEC37224651750EB6C8DF /* ShieldIcon.png */; };
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
 		157C8B4052CA41D132A599DF /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 5F6C74C0E10E3F4F93200261 /* PrivacyInfo.xcprivacy */; };
@@ -144,6 +145,7 @@
 
 /* Begin PBXFileReference section */
 		02F848BDAA7B90784EBE6E5E /* CallPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CallPlugin.swift; sourceTree = "<group>"; };
+		489737965E36A909110BAEC3 /* PushPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PushPlugin.swift; sourceTree = "<group>"; };
 		1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GeneratedPluginRegistrant.h; sourceTree = "<group>"; };
 		1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GeneratedPluginRegistrant.m; sourceTree = "<group>"; };
 		187A3513E402254DD02C7B15 /* ShieldActions.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = ShieldActions.xcconfig; sourceTree = "<group>"; };
@@ -422,6 +424,7 @@
 				61FC0379F69A021C60FD0E17 /* Models */,
 				6B99AF8E5814613235C8653E /* HomeWidgetPlugin.swift */,
 				02F848BDAA7B90784EBE6E5E /* CallPlugin.swift */,
+				489737965E36A909110BAEC3 /* PushPlugin.swift */,
 				F8AD157A760FFA7BD50A0DD7 /* PrivacyInfo.xcprivacy */,
 			);
 			path = Runner;
@@ -847,6 +850,7 @@
 				7BC833DE31F8EF8AACEB5BB5 /* DCTNetAnimeHead.mlpackage in Sources */,
 				59F80BD025BE5F2EC15C2009 /* HomeWidgetPlugin.swift in Sources */,
 				0775F19C9D01D9E11735BA83 /* CallPlugin.swift in Sources */,
+				80EB9A442E01E30DAF2BCD5A /* PushPlugin.swift in Sources */,
 				E9FAE507D3329B87BABEE421 /* GouWidgetShared.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

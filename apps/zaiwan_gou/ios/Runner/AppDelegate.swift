@@ -23,6 +23,10 @@ class PluginsRegistrant: NSObject, FlutterPluginRegistrant {
     if let registrar = registry.registrar(forPlugin: "HomeWidgetPlugin") {
       HomeWidgetPlugin.register(with: registrar)
     }
+    // 推送（汪一下）：直连苹果推送
+    if let registrar = registry.registrar(forPlugin: "PushPlugin") {
+      PushPlugin.register(with: registrar)
+    }
   }
 }
 

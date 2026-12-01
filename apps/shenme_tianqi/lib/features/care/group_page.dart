@@ -21,7 +21,7 @@ class GroupPage extends StatefulWidget {
   final int groupId;
   final TextSharer sharer;
 
-  /// 邀请的话：怎么加入写清楚。只有邀请码，不带链接（还没有下载页；微信邀请卡片等开放平台账号）
+  /// 邀请的话：怎么加入写清楚。只有邀请码，不带链接（还没有下载页；微信邀请卡片暂时不做，2026-11-27 定）
   static String inviteText(GroupDetail g) => '我在“什么鬼天气”建了个关心群「${g.name}」，进来互相看看各自城市的天气。'
       '打开 App 点“关心群”，再点“用邀请码加入”，填 ${g.inviteCode}。'
       '还没装的话，在应用商店搜“什么鬼天气”。';

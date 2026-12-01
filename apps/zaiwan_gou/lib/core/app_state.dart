@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Platform;
 import 'dart:ui' as ui;
 
 import 'package:avatar_engine/avatar_engine.dart' show AvatarPreset, Evolution;
@@ -7,14 +8,17 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'analytics.dart';
 import 'api_client.dart';
 import 'app_lock.dart' show LockService;
+import 'app_version.dart';
 import 'avatar_store.dart';
 import 'breeds.dart';
 import 'dog_meter.dart';
 import 'evolution.dart';
 import 'festivals.dart';
 import 'history.dart';
+import 'push_channel.dart';
 import 'reminders.dart';
 import 'screen_time_channel.dart';
 import 'usage_channel.dart';
@@ -48,6 +52,10 @@ class AppState extends ChangeNotifier {
 
   final ReminderScheduler reminders;
 
+  /// 匿名使用统计（只记几种事件的次数，不跟账号关联；“我的”里能关）
+  late final Analytics analytics =
+      Analytics(_prefs, api, consented: () => _privacyAccepted, platform: Platform.isIOS ? 'ios' : 'android');
+
   /// 拍照形象存在手机上的地方
   final AvatarStore avatars;
 
@@ -72,8 +80,8 @@ class AppState extends ChangeNotifier {
   /// 4：2026-11-20 加了群组（群里的人能看到你每天的狗度、阶段和犬种）；登录验证码短信由阿里云发送；
   ///    2026-11-23 超时来电想再玩要学狗叫，用到麦克风（只听音量，不录音）；2026-11-24 改成在手机上判断是不是叫出来的、
   ///    像不像狗叫（iOS 系统自带的声音分类器，安卓打包的 YAMNet），还是不录音、不上传；2026-11-27 加了预设形象
-  ///    （登录后同步挑的是哪张，群里的人看到的是这张），安卓也能用自拍做形象了（App 里开相机，照片只在内存里）。
-  ///    都还没发出去，算在同一版里
+  ///    （登录后同步挑的是哪张，群里的人看到的是这张），安卓也能用自拍做形象了（App 里开相机，照片只在内存里）；
+  ///    匿名使用统计、推送设备号和安卓的阿里云移动推送 SDK。都还没发出去，算在同一版里
   static const privacyVersion = 4;
 
   bool _privacyAccepted = false;
@@ -97,6 +105,7 @@ class AppState extends ChangeNotifier {
   static const _kFaceConsent = 'face_consent_version';
   static const _kAvatarPending = 'avatar_pending_upload';
   static const _kAvatarPreset = 'avatar_preset';
+  static const _kPushToken = 'push_token';
   static const _kAvatarPresetPending = 'avatar_preset_pending';
   static const _kPendingUnlocks = 'pending_unlocks';
   static const _kLocalUnlocks = 'local_breed_unlocks';
@@ -256,11 +265,13 @@ class AppState extends ChangeNotifier {
   Future<void> _judgeLocalBreeds() async {
     if (!ScreenTimeChannel.isSupported || !hasUsageData) return;
     final today = localDate();
+    // 选了分类（短视频、游戏、聊天办公）的 iPhone，按刷法定的柯基、边牧、社畜柴犬、串串也在手机上判定
+    final byCategory = (_screenTime?.hasBreedCategories ?? false) && iosCategoryBreeds.contains(breedKey);
     final found = <String, String>{
       for (final r in history.all().values)
         if (festivalOf(r.breedKey) != null) r.breedKey!: r.date,
       if (humanStreakNow >= DogMeter.legendStreakDays) 'wolf': today,
-      if (breedKey == 'retriever' || festivalOf(breedKey) != null) breedKey!: today,
+      if (breedKey == 'retriever' || festivalOf(breedKey) != null || byCategory) breedKey!: today,
     }..removeWhere((k, _) => ownedBreeds.contains(k));
     final unlocked = found.keys.toList();
     if (unlocked.isEmpty) return;
@@ -268,6 +279,22 @@ class AppState extends ChangeNotifier {
     await _prefs.setString(_kLocalUnlocks, jsonEncode(_localUnlocks));
     await receiveUnlocked(unlocked);
     notifyListeners();
+  }
+
+  /// iPhone 选了分类以后能判定的犬种（哈士奇要时段、吉娃娃要拿起次数，iPhone 拿不到）
+  static const iosCategoryBreeds = {'corgi', 'collie', 'shiba', 'mutt'};
+
+  /// iPhone：选一类的 App（短视频、游戏、聊天办公），选好以后重新读一遍今天的数据
+  Future<void> pickBreedCategory(BreedCategory category) async {
+    _screenTime = await ScreenTimeChannel.pickBreedCategory(category);
+    notifyListeners();
+    await refreshUsage();
+  }
+
+  Future<void> clearBreedCategory(BreedCategory category) async {
+    _screenTime = await ScreenTimeChannel.clearBreedCategory(category);
+    notifyListeners();
+    await refreshUsage();
   }
 
   /// 新解锁、还没给用户看过解锁动画的犬种。服务端只在第一次解锁时告诉一次，
@@ -570,6 +597,46 @@ class AppState extends ChangeNotifier {
     await _prefs.setString(_kToken, token);
     notifyListeners();
     await _pullProfile();
+    // 已经开了通知的，登录后就能收汪一下（没开的等建群、进群时再问）
+    unawaited(registerPush(ask: false));
+  }
+
+  // MARK: 打开 App、推送
+
+  bool _pushTried = false;
+
+  /// 打开 App、回到前台时：记一次打开、把统计交上去；登录了的话（一次）登记推送设备
+  Future<void> onForeground() async {
+    await analytics.recordOpen();
+    unawaited(analytics.flush());
+    if (isLoggedIn && !_pushTried) {
+      _pushTried = true;
+      unawaited(registerPush(ask: false));
+    }
+  }
+
+  /// 拿这台手机的推送设备号交给后端，汪一下就能推过来。[ask] 为 true 时没开通知会问一下（建群、进群时）
+  Future<void> registerPush({required bool ask}) async {
+    if (!isLoggedIn || !_privacyAccepted) return;
+    final token = await PushChannel.register(ask: ask);
+    if (token == null || !isLoggedIn) return;
+    try {
+      await api.registerPushDevice(platform: PushChannel.platform, token: token, appVersion: appVersion);
+      await _prefs.setString(_kPushToken, token);
+    } on ApiException {
+      // 下次打开再登记
+    }
+  }
+
+  /// 退出登录前：这台手机不再收这个账号的推送
+  Future<void> _dropPushDevice() async {
+    final token = _prefs.getString(_kPushToken);
+    if (token == null) return;
+    try {
+      await api.removePushDevice(token);
+    } on ApiException {
+      // 删不掉也不要紧：下个账号在这台手机登录时设备会归过去
+    }
   }
 
   /// 登录后对一下设置：服务端有昵称就用服务端的，没有就把本机起的名字传上去
@@ -681,6 +748,13 @@ class AppState extends ChangeNotifier {
   Future<void> completeOnboarding() async {
     _onboarded = true;
     await _prefs.setBool(_kOnboarded, true);
+    notifyListeners();
+    await analytics.record('onboarded');
+  }
+
+  /// “我的”里打开 / 关掉匿名使用统计（关掉时删掉手机上和后端存的）
+  Future<void> setAnalyticsEnabled(bool on) async {
+    await analytics.setEnabled(on);
     notifyListeners();
   }
 
@@ -868,6 +942,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    await _dropPushDevice();
     try {
       await api.logout();
     } on ApiException {
@@ -905,12 +980,18 @@ class AppState extends ChangeNotifier {
     // 退出后不该再收到提醒
     if (_remindOn) await disableReminder();
     _remindAt = defaultRemindAt;
-    // 同意隐私政策、同意用照片做形象是这台手机上的事，退出或注销后不用再问一遍
+    // 同意隐私政策、同意用照片做形象是这台手机上的事，退出或注销后不用再问一遍；匿名统计跟账号无关，也留着
     final faceConsent = faceConsented;
+    final kept = {for (final k in Analytics.keys) k: _prefs.get(k)};
     await _prefs.clear();
     history.forget();
+    _pushTried = false;
     if (_privacyAccepted) await _prefs.setInt(_kPrivacyVersion, privacyVersion);
     if (faceConsent) await _prefs.setInt(_kFaceConsent, faceConsentVersion);
+    for (final MapEntry(:key, :value) in kept.entries) {
+      if (value is String) await _prefs.setString(key, value);
+      if (value is bool) await _prefs.setBool(key, value);
+    }
     notifyListeners();
   }
 }

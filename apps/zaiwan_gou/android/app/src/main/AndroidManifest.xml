@@ -2,6 +2,8 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 阿里云推送 SDK 自带的“读运行中的应用”权限，用不上，去掉（应用商店的合规检测会问） -->
+    <uses-permission android:name="android.permission.GET_TASKS" tools:node="remove" />
     <!-- 每晚结算提醒：手机重启后重新排上提醒（通知权限由 flutter_local_notifications 自带声明） -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- 超时来电：来电页响铃时震动 -->
@@ -26,7 +28,7 @@
 
     <application
         android:label="再玩我是狗"
-        android:name="${applicationName}"
+        android:name=".MainApplication"
         android:icon="@mipmap/ic_launcher">
         <activity
             android:name=".MainActivity"

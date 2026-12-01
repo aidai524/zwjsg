@@ -3,6 +3,7 @@
 namespace Series\Auth\Sms;
 
 use Illuminate\Http\Client\ConnectionException;
+use Series\Auth\Aliyun\AcsV3Signer;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -14,8 +15,6 @@ use Illuminate\Support\Facades\Log;
 class AliyunSmsSender implements SmsSender
 {
     public const VERSION = '2017-05-25';
-
-    private const ALGORITHM = 'ACS3-HMAC-SHA256';
 
     /** 阿里云的错误码 → 给用户看的话和状态码；没列出来的都算“短信服务暂时不可用” */
     private const USER_ERRORS = [
@@ -81,48 +80,18 @@ class AliyunSmsSender implements SmsSender
         throw new SmsSendException($message, $status);
     }
 
-    /**
-     * 按阿里云 V3 签名算出要带的请求头（含 Authorization）。
-     * 规范请求 = 方法、URI、排好序的查询参数、排好序的请求头、签名头列表、请求体的 SHA256，用换行连起来；
-     * 待签字符串 = 算法名 + 换行 + 规范请求的 SHA256；签名 = 用 AccessKeySecret 做 HMAC-SHA256。
-     */
+    /** 按阿里云 V3 签名算出要带的请求头（含 Authorization），见 [AcsV3Signer]（移动推送也用它） */
     public static function sign(
         string $method, string $host, string $action, string $version, array $query, string $body,
         string $keyId, string $secret, string $date, string $nonce,
     ): array {
-        $headers = [
-            'host' => $host,
-            'x-acs-action' => $action,
-            'x-acs-content-sha256' => hash('sha256', $body),
-            'x-acs-date' => $date,
-            'x-acs-signature-nonce' => $nonce,
-            'x-acs-version' => $version,
-        ];
-        ksort($headers, SORT_STRING);
-        $canonicalHeaders = '';
-        foreach ($headers as $name => $value) {
-            $canonicalHeaders .= $name.':'.trim($value)."\n";
-        }
-        $signedHeaders = implode(';', array_keys($headers));
-        $canonical = implode("\n", [
-            strtoupper($method), '/', self::canonicalQuery($query), $canonicalHeaders, $signedHeaders, $headers['x-acs-content-sha256'],
-        ]);
-        $signature = hash_hmac('sha256', self::ALGORITHM."\n".hash('sha256', $canonical), $secret);
-        $headers['Authorization'] = self::ALGORITHM." Credential={$keyId},SignedHeaders={$signedHeaders},Signature={$signature}";
-
-        return $headers;
+        return AcsV3Signer::sign($method, $host, $action, $version, $query, $body, $keyId, $secret, $date, $nonce);
     }
 
     /** 查询参数按名字排序，名字和值都按 RFC 3986 编码（空格是 %20） */
     public static function canonicalQuery(array $query): string
     {
-        ksort($query, SORT_STRING);
-
-        return implode('&', array_map(
-            fn ($name, $value) => rawurlencode((string) $name).'='.rawurlencode((string) $value),
-            array_keys($query),
-            $query,
-        ));
+        return AcsV3Signer::canonicalQuery($query);
     }
 
     /** 13812345678 → 138****5678 */

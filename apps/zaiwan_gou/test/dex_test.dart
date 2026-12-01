@@ -126,7 +126,8 @@ void main() {
   group('iOS：手机上判定传说「狼」', () {
     final ios = TargetPlatformVariant.only(TargetPlatform.iOS);
 
-    void mockScreenTime(WidgetTester tester, Map<String, int> history, {int stage = 0}) {
+    void mockScreenTime(WidgetTester tester, Map<String, int> history,
+        {int stage = 0, Map<String, int> breedCategories = const {}, Map<String, int> categoryMinutes = const {}}) {
       const channel = MethodChannel('zwjsg/screen_time');
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async => {
             'authorization': 'approved',
@@ -136,6 +137,8 @@ void main() {
             'thresholds': [54, 108, 162, 216, 270],
             'stage': stage,
             'history': history,
+            'breedCategories': breedCategories,
+            'categoryMinutes': categoryMinutes,
           });
       addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
     }
@@ -214,23 +217,61 @@ void main() {
       expect(flat.ownedBreeds, isEmpty);
     }, variant: ios);
 
-    testWidgets('图鉴上说清楚 iPhone 只能变狼、金毛寻回犬和节日限定的', (tester) async {
+    testWidgets('图鉴上说清楚 iPhone 能变哪些：没选分类时引导去选，哈士奇、吉娃娃只能在安卓上变', (tester) async {
       usePhoneScreen(tester);
       mockScreenTime(tester, const {});
       SharedPreferences.setMockInitialValues({'onboarded': true});
       final state = AppState(await SharedPreferences.getInstance(), api: DexApi());
+      await state.refreshUsage();
       await tester.pumpWidget(AppScope(state: state, child: const MaterialApp(home: DexPage())));
       await tester.pumpAndSettle();
-      expect(find.textContaining('iPhone 上只能变传说「狼」、稀有「金毛寻回犬」和节日限定的'), findsOneWidget);
+      expect(find.textContaining('iPhone 上能变传说「狼」、稀有「金毛寻回犬」和节日限定的'), findsOneWidget);
+      expect(find.text('去选分类，变更多狗'), findsOneWidget);
 
       await tapTile(tester, '柯基，普通，未解锁');
-      expect(find.textContaining('这种狗暂时只能在安卓上变'), findsOneWidget);
+      expect(find.textContaining('iPhone 也能变这种狗'), findsOneWidget);
+      expect(find.text('去选分类'), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+
+      await tapTile(tester, '哈士奇，普通，未解锁');
+      expect(find.textContaining('iPhone 拿不到，只能在安卓上变'), findsOneWidget);
       await tester.tapAt(const Offset(10, 10));
       await tester.pumpAndSettle();
 
       await tapTile(tester, '金毛寻回犬，稀有，未解锁');
-      expect(find.textContaining('这种狗暂时只能在安卓上变'), findsNothing);
+      expect(find.textContaining('只能在安卓上变'), findsNothing);
+      expect(find.textContaining('iPhone 也能变这种狗'), findsNothing);
       expect(find.textContaining('iPhone 比每天到过的最高阶段'), findsOneWidget);
+    }, variant: ios);
+
+    testWidgets('选了分类：按每类用到的时长档判定犬种，在手机上解锁；没选分类时平时是柯基、不解锁', (tester) async {
+      // 阶段 2（狗度 ≥60%），游戏用到了 90 分钟、短视频 30 分钟：边牧
+      mockScreenTime(tester, const {}, stage: 2, breedCategories: {'video': 2, 'game': 1, 'work': 0}, categoryMinutes: {'video': 30, 'game': 90});
+      SharedPreferences.setMockInitialValues({'onboarded': true});
+      final state = AppState(await SharedPreferences.getInstance(), api: DexApi());
+      await state.refreshUsage();
+      expect(state.usage.categoryMinutes, {'video': 30, 'game': 90});
+      expect(state.usage.totalMinutes, 120);
+      expect(state.breedKey, 'collie');
+      expect(state.ownedBreeds, {'collie'});
+      expect(state.newlyUnlocked, ['collie']);
+
+      // 三类都占两成以上：串串
+      mockScreenTime(tester, const {}, stage: 2, breedCategories: {'video': 2, 'game': 1, 'work': 3}, categoryMinutes: {'video': 45, 'game': 45, 'work': 60});
+      SharedPreferences.setMockInitialValues({'onboarded': true});
+      final mixed = AppState(await SharedPreferences.getInstance(), api: DexApi());
+      await mixed.refreshUsage();
+      expect(mixed.breedKey, 'mutt');
+      expect(mixed.ownedBreeds, {'mutt'});
+
+      // 没选分类：显示默认的柯基，但不算解锁
+      mockScreenTime(tester, const {}, stage: 2);
+      SharedPreferences.setMockInitialValues({'onboarded': true});
+      final plain = AppState(await SharedPreferences.getInstance(), api: DexApi());
+      await plain.refreshUsage();
+      expect(plain.breedKey, 'corgi');
+      expect(plain.ownedBreeds, isEmpty);
     }, variant: ios);
   });
 }

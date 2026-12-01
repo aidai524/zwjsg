@@ -83,6 +83,25 @@ class MePage extends StatelessWidget {
         builder: (_) => const _ReminderSheet(),
       );
 
+  /// 匿名使用统计：说清楚记什么，关掉时把这台手机交过的都删掉
+  Future<void> _toggleAnalytics(BuildContext context) async {
+    final state = AppScope.read(context);
+    final on = state.analytics.enabled;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(on ? '关掉匿名使用统计？' : '打开匿名使用统计？'),
+        content: const Text('只记每天打开没有、晒没晒结算卡、超时来电接没接这几件事的次数，帮我们看大家喜不喜欢。'
+            '不记你用了哪些 App、用了多久，不跟账号挂钩。关掉以后，这台手机交过的也一起删掉。'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('算了')),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(on ? '关掉' : '打开')),
+        ],
+      ),
+    );
+    if (ok == true) await state.setAnalyticsEnabled(!on);
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
@@ -176,6 +195,11 @@ class MePage extends StatelessWidget {
             const _Section('隐私与账号'),
             _Group(children: [
               _Row(title: '隐私政策', onTap: () => context.push('/privacy')),
+              _Row(
+                title: '匿名使用统计',
+                trailing: state.analytics.enabled ? '开着' : '关了',
+                onTap: () => _toggleAnalytics(context),
+              ),
               _Row(title: '开源许可', onTap: () => showAppLicenses(context)),
               if (state.isLoggedIn) _Row(title: '退出登录', onTap: state.logout),
               if (state.isLoggedIn) _Row(title: '删除我的形象和数据', danger: true, onTap: () => _confirmDelete(context)),

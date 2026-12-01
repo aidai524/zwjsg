@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// 系列 App 共用的开源许可页（2026-11-26，狗 App“我的 › 开源许可”、天气 App“设置 › 开源许可”）：
 /// 用 Flutter 自带的 LicensePage，头上是 App 名、图标和版本。
@@ -13,6 +14,7 @@ Future<void> showPopLicenses(
   String? iconAsset,
   String legalese = 'App 里用到的开源软件，以及它们的许可证',
 }) {
+  registerPopFontLicense();
   return Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
     builder: (context) => Localizations.override(
       context: context,
@@ -62,4 +64,20 @@ class _LicenseTextsDelegate extends LocalizationsDelegate<MaterialLocalizations>
 
   @override
   bool shouldReload(_LicenseTextsDelegate old) => false;
+}
+
+bool _fontLicenseAdded = false;
+
+/// 圆体字（PopRound，霞鹜 975 圆体精简改名）的许可证：SIL OFL 1.1，全文在 pop_ui 的 fonts/OFL.txt。
+/// 打开许可页前加一次（两个 App 都用这个字）
+void registerPopFontLicense() {
+  if (_fontLicenseAdded) return;
+  _fontLicenseAdded = true;
+  LicenseRegistry.addLicense(() async* {
+    final text = await rootBundle.loadString('packages/pop_ui/fonts/OFL.txt');
+    yield LicenseEntryWithLineBreaks(
+      const ['圆体字 PopRound（霞鹜 975 圆体 LXGW 975 Yuan SC 精简改名）'],
+      text,
+    );
+  });
 }

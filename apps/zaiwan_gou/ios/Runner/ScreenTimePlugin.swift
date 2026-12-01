@@ -27,6 +27,10 @@ final class ScreenTimePlugin: NSObject, FlutterPlugin {
       presentPicker(result)
     case "startMonitoring":
       startMonitoring(call.arguments as? [String: Any] ?? [:], result)
+    case "pickBreedCategory":
+      pickBreedCategory((call.arguments as? [String: Any])?["kind"] as? String, result)
+    case "clearBreedCategory":
+      clearBreedCategory((call.arguments as? [String: Any])?["kind"] as? String, result)
     case "stopMonitoring":
       DeviceActivityCenter().stopMonitoring([.daily])
       ScreenTimeStore.append("停止监控")
@@ -206,7 +210,76 @@ final class ScreenTimePlugin: NSObject, FlutterPlugin {
       "stage": ScreenTimeStore.stageToday,
       "history": ScreenTimeStore.stageHistory,
       "log": ScreenTimeStore.log,
+      // 按类别判定犬种：每类选了几样，今天每类到了哪个时长档
+      "breedCategories": Dictionary(uniqueKeysWithValues: ScreenTimeStore.breedKinds.map { kind in
+        let s = BreedCategoryStore.selection(kind)
+        return (kind, (s?.applicationTokens.count ?? 0) + (s?.categoryTokens.count ?? 0) + (s?.webDomainTokens.count ?? 0))
+      }),
+      "categoryMinutes": ScreenTimeStore.categoryMinutesToday,
     ]
+  }
+
+  /// 按类别判定犬种：让用户选出自己刷短视频 / 玩游戏 / 聊天办公的 App（可以选整个类别）。
+  /// 选好以后在狗度的统计周期里给每类加上时长档事件
+  private func pickBreedCategory(_ kind: String?, _ result: @escaping FlutterResult) {
+    guard let kind, let title = BreedCategoryStore.titles[kind] else {
+      return result(FlutterError(code: "bad_args", message: "参数不对", details: nil))
+    }
+    let initial = BreedCategoryStore.selection(kind) ?? FamilyActivitySelection()
+    presentActivityPicker(initial: initial, title: title, result: result) { picked in
+      if let picked {
+        BreedCategoryStore.setSelection(kind, picked)
+        ScreenTimeStore.append("犬种分类 \(kind)：选了 \(picked.applicationTokens.count) 个 App、\(picked.categoryTokens.count) 个类别")
+        self.rearmDaily()
+      }
+      result(self.status())
+    }
+  }
+
+  private func clearBreedCategory(_ kind: String?, _ result: @escaping FlutterResult) {
+    guard let kind, BreedCategoryStore.titles[kind] != nil else {
+      return result(FlutterError(code: "bad_args", message: "参数不对", details: nil))
+    }
+    BreedCategoryStore.setSelection(kind, nil)
+    rearmDaily()
+    result(status())
+  }
+
+  /// 已经在统计的话，按现在的目标和分类重新开始（分类改了，事件要跟着换）
+  private func rearmDaily() {
+    let thresholds = ScreenTimeStore.thresholds
+    guard authorized, DeviceActivityCenter().activities.contains(.daily), !thresholds.isEmpty,
+          let selection = SelectionStore.value else { return }
+    do {
+      try armDaily(selection: selection, goal: ScreenTimeStore.goalMinutes, thresholds: thresholds)
+    } catch {
+      ScreenTimeStore.append("分类改了以后监控没重新开起来：\(error.localizedDescription)")
+    }
+  }
+
+  /// 狗度阶段的阈值事件，加上每类的时长档事件
+  private func armDaily(selection: FamilyActivitySelection, goal: Int, thresholds: [Int]) throws {
+    var events: [DeviceActivityEvent.Name: DeviceActivityEvent] = [:]
+    for (index, minutes) in thresholds.enumerated() {
+      let threshold = DateComponents(hour: minutes / 60, minute: minutes % 60)
+      events[ScreenTimeStore.eventName(stage: index + 1)] = Self.event(selection, threshold)
+    }
+    for kind in ScreenTimeStore.breedKinds {
+      guard let picked = BreedCategoryStore.selection(kind),
+            !(picked.applicationTokens.isEmpty && picked.categoryTokens.isEmpty && picked.webDomainTokens.isEmpty)
+      else { continue }
+      for minutes in ScreenTimeStore.categorySteps {
+        events[ScreenTimeStore.categoryEventName(kind, minutes)] =
+          Self.event(picked, DateComponents(hour: minutes / 60, minute: minutes % 60))
+      }
+    }
+    let center = DeviceActivityCenter()
+    center.stopMonitoring([.daily])
+    ScreenTimeStore.goalMinutes = goal
+    ScreenTimeStore.thresholds = thresholds
+    ScreenTimeStore.resetToday()
+    ScreenTimeStore.resetCategoriesToday()
+    try center.startMonitoring(.daily, during: Self.dailySchedule, events: events)
   }
 
   private static func authorizationName(_ status: FamilyControls.AuthorizationStatus) -> String {
@@ -285,18 +358,8 @@ final class ScreenTimePlugin: NSObject, FlutterPlugin {
       return
     }
 
-    var events: [DeviceActivityEvent.Name: DeviceActivityEvent] = [:]
-    for (index, minutes) in thresholds.enumerated() {
-      let threshold = DateComponents(hour: minutes / 60, minute: minutes % 60)
-      events[ScreenTimeStore.eventName(stage: index + 1)] = Self.event(selection, threshold)
-    }
-    let center = DeviceActivityCenter()
-    center.stopMonitoring([.daily])
-    ScreenTimeStore.goalMinutes = goal
-    ScreenTimeStore.thresholds = thresholds
-    ScreenTimeStore.resetToday()
     do {
-      try center.startMonitoring(.daily, during: Self.dailySchedule, events: events)
+      try armDaily(selection: selection, goal: goal, thresholds: thresholds)
       ScreenTimeStore.append("开始监控：目标 \(goal) 分钟，阈值 \(thresholds.map(String.init).joined(separator: "/")) 分钟")
       rearmDogLocks()
       result(status())
@@ -450,6 +513,21 @@ private struct SelectionChips: View {
       }
     }
     .frame(height: Self.rowHeight)
+  }
+}
+
+/// 按类别判定犬种时用户分别选的 App（不透明令牌），只存在本机
+private enum BreedCategoryStore {
+  /// 选择页的标题；类名和 Flutter 的 BreedCategory、ScreenTimeStore.breedKinds 一致
+  static let titles = ["video": "选你刷短视频的 App", "game": "选你玩的游戏", "work": "选你聊天、办公的 App"]
+
+  static func selection(_ kind: String) -> FamilyActivitySelection? {
+    guard let data = ScreenTimeStore.defaults?.data(forKey: "breedCategory.\(kind)") else { return nil }
+    return try? PropertyListDecoder().decode(FamilyActivitySelection.self, from: data)
+  }
+
+  static func setSelection(_ kind: String, _ value: FamilyActivitySelection?) {
+    ScreenTimeStore.defaults?.set(value.flatMap { try? PropertyListEncoder().encode($0) }, forKey: "breedCategory.\(kind)")
   }
 }
 

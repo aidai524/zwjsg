@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:avatar_engine/avatar_engine.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -70,10 +72,11 @@ class _GroupPageState extends State<GroupPage> {
     await _act(() => AppScope.read(context).api.joinGroup(code));
   }
 
-  /// 建群、加群：成功了直接进群
+  /// 建群、加群：成功了直接进群。进了群就问一下开不开通知（狗友汪你时能收到）
   Future<void> _act(Future<GroupInfo> Function() action) async {
     try {
       final g = await action();
+      if (mounted) unawaited(AppScope.read(context).registerPush(ask: true));
       if (mounted) await _open(g);
     } on ApiException catch (e) {
       if (mounted) _toast(e.message);

@@ -53,18 +53,20 @@ class Pop {
         boxShadow: shadow ? const [BoxShadow(color: ink, offset: shadowOffset)] : null,
       );
 
-  /// 标题字体：上线前换成已授权的圆体，在 pubspec.yaml 的 fonts 里注册后改这里
-  static const String? titleFont = null;
+  /// 系列的圆体字（2026-11-27）：霞鹜 975 圆体精简、改名的 PopRound（常规、粗体两个字重，pop_ui 的 fonts/）。
+  /// 包里的字体要带上包名；常用字以外的少见字（比如名字里的生僻字）自动用手机自带的字体
+  static const String font = 'packages/pop_ui/PopRound';
 
   static ThemeData theme() {
     final base = ThemeData(
       useMaterial3: true,
+      fontFamily: font,
       colorScheme: ColorScheme.fromSeed(seedColor: yellow, primary: ink, surface: white),
       scaffoldBackgroundColor: paper,
       splashFactory: NoSplash.splashFactory,
     );
     return base.copyWith(
-      textTheme: base.textTheme.apply(bodyColor: ink, displayColor: ink, fontFamily: titleFont),
+      textTheme: base.textTheme.apply(bodyColor: ink, displayColor: ink, fontFamily: font),
       appBarTheme: const AppBarTheme(
         // 背景透明时 Flutter 会按深色背景算，选白色图标，所以要明确指定。深色页面单独覆盖
         systemOverlayStyle: overlayOnLight,
@@ -72,19 +74,20 @@ class Pop {
         foregroundColor: ink,
         elevation: 0,
         scrolledUnderElevation: 0,
-        titleTextStyle: TextStyle(color: ink, fontSize: 20, fontWeight: FontWeight.w900),
+        titleTextStyle: TextStyle(fontFamily: font, color: ink, fontSize: 20, fontWeight: FontWeight.w900),
       ),
     );
   }
 }
 
+/// 常用的几种字号。都写明圆体：在主题以外画字（比如截成图片）时也是同一种字
 class PopText {
   PopText._();
-  static const hero = TextStyle(fontSize: 60, fontWeight: FontWeight.w900, height: 1.02, color: Pop.ink);
-  static const title = TextStyle(fontSize: 30, fontWeight: FontWeight.w900, height: 1.25, color: Pop.ink);
-  static const h2 = TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Pop.ink);
-  static const body = TextStyle(fontSize: 15, height: 1.6, color: Pop.ink);
-  static const bodyMuted = TextStyle(fontSize: 15, height: 1.6, color: Pop.muted);
-  static const small = TextStyle(fontSize: 13, color: Pop.muted);
-  static const label = TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Pop.muted);
+  static const hero = TextStyle(fontFamily: Pop.font, fontSize: 60, fontWeight: FontWeight.w900, height: 1.02, color: Pop.ink);
+  static const title = TextStyle(fontFamily: Pop.font, fontSize: 30, fontWeight: FontWeight.w900, height: 1.25, color: Pop.ink);
+  static const h2 = TextStyle(fontFamily: Pop.font, fontSize: 20, fontWeight: FontWeight.w900, color: Pop.ink);
+  static const body = TextStyle(fontFamily: Pop.font, fontSize: 15, height: 1.6, color: Pop.ink);
+  static const bodyMuted = TextStyle(fontFamily: Pop.font, fontSize: 15, height: 1.6, color: Pop.muted);
+  static const small = TextStyle(fontFamily: Pop.font, fontSize: 13, color: Pop.muted);
+  static const label = TextStyle(fontFamily: Pop.font, fontSize: 13, fontWeight: FontWeight.w700, color: Pop.muted);
 }

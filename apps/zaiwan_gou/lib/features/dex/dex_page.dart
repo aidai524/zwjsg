@@ -5,8 +5,9 @@ import '../../core/app_state.dart';
 import '../../core/breeds.dart';
 import '../../core/festivals.dart';
 import '../../core/screen_time_channel.dart';
-import '../../widgets/my_avatar.dart';
+import '../../widgets/breed_image.dart';
 import '../card/card_page.dart';
+import 'breed_categories_sheet.dart';
 import 'breed_sheet.dart';
 import 'evolution_section.dart';
 
@@ -73,10 +74,21 @@ class _DexPageState extends State<DexPage> {
                 const SizedBox(height: 8),
                 Text(
                   ScreenTimeChannel.isSupported
-                      ? 'iPhone 上只能变传说「狼」、稀有「金毛寻回犬」和节日限定的：苹果不让 App 知道你用的是哪类 App、什么时候用的，按刷法定的犬种暂时只有安卓能变。'
+                      ? (state.screenTime?.hasBreedCategories ?? false)
+                          ? 'iPhone 按你选的分类判定柯基、边牧、社畜柴犬和串串；狼、金毛寻回犬和节日限定的也能变。哈士奇、吉娃娃要时段和拿起次数，iPhone 拿不到。'
+                          : 'iPhone 上能变传说「狼」、稀有「金毛寻回犬」和节日限定的。苹果不告诉我们你用的是哪类 App：分别选出来，还能变柯基、边牧、社畜柴犬和串串。'
                       : '每晚按你那天怎么刷来定犬种，不看刷了多久；连着几天一天比一天刷得少变「金毛寻回犬」，连续做人 7 天变传说「狼」。${state.isLoggedIn ? '' : '登录后才会记下解锁。'}',
                   style: const TextStyle(fontSize: 13, color: Pop.muted, height: 1.5),
                 ),
+                if (ScreenTimeChannel.isSupported && (state.screenTime?.authorized ?? false))
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: () => showBreedCategoriesSheet(context),
+                      child: Text((state.screenTime?.hasBreedCategories ?? false) ? '改分类' : '去选分类，变更多狗',
+                          style: const TextStyle(fontWeight: FontWeight.w900, color: Pop.ink)),
+                    ),
+                  ),
                 const SizedBox(height: 14),
                 const EvolutionSection(),
                 const SizedBox(height: 16),
@@ -173,9 +185,7 @@ class _BreedTile extends StatelessWidget {
                 ),
                 SizedBox(
                   height: 66,
-                  child: owned
-                      ? MyAvatar(stage: breed.previewStage, size: 66, evolved: false)
-                      : BreedSilhouette(stage: breed.previewStage, size: 66),
+                  child: BreedImage(breed: breed, size: 66, silhouette: !owned),
                 ),
                 Text(breed.name,
                     maxLines: 1,

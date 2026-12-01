@@ -2,18 +2,17 @@
     "$schema": "https://getcomposer.org/schema.json",
     "name": "zaiwan-gou/api",
     "type": "project",
-    "description": "再玩我是狗 · 后端 API",
-    "keywords": [
-        "laravel",
-        "framework"
-    ],
+    "description": "\u518d\u73a9\u6211\u662f\u72d7 \u00b7 \u540e\u7aef API",
+    "keywords": ["laravel", "framework"],
     "license": "MIT",
     "require": {
         "php": "^8.3",
+        "filament/filament": "^5.12",
         "laravel/framework": "^13.17",
-        "laravel/tinker": "^3.0",
         "laravel/sanctum": "^4.3",
-        "zwjsg/series-auth": "*"
+        "laravel/tinker": "^3.0",
+        "zwjsg/series-auth": "*",
+        "zwjsg/series-push": "*"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
@@ -55,7 +54,8 @@
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
-            "@php artisan package:discover --ansi"
+            "@php artisan package:discover --ansi",
+            "@php artisan filament:upgrade"
         ],
         "post-update-cmd": [
             "@php artisan vendor:publish --tag=laravel-assets --ansi --force"
@@ -92,6 +92,13 @@
         {
             "type": "path",
             "url": "../../packages/php/series-auth",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "../../packages/php/series-push",
             "options": {
                 "symlink": true
             }

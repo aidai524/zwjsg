@@ -2,12 +2,14 @@
 
 namespace App\Providers;
 
+use App\Services\PushService;
 use Series\Auth\Sms\SmsSender;
 use Series\Auth\Sms\SmsSenders;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Series\Push\Pushers;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -17,6 +19,11 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(SmsSender::class, fn ($app) => SmsSenders::fromConfig(
             (array) config('services.sms'),
             $app->environment('production'),
+        ));
+
+        // 推送：按 config/push.php 给 iOS、安卓各选驱动（log / apns / emas）
+        $this->app->singleton(PushService::class, fn () => new PushService(
+            fn (string $platform) => Pushers::fromConfig((array) config('push'), $platform),
         ));
     }
 

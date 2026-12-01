@@ -28,6 +28,33 @@ class ApiClient extends SeriesApiClient {
         (d) => ((d as Map)['newly_unlocked'] as List).map((e) => e.toString()).toList(),
       );
 
+  // MARK: 匿名使用统计（不带登录凭证，服务端对不上是谁）
+
+  /// 交最近几天每天的事件次数：[days] 是 `[{date: yyyy-MM-dd, events: {open: 1, …}}]`
+  Future<void> sendAnalytics({required String installId, required String platform, required List<Map<String, Object>> days}) =>
+      request(
+        () => dio.post('/analytics/events',
+            data: {'install_id': installId, 'platform': platform, 'days': days}, options: SeriesApiClient.anonymous),
+        (_) {},
+      );
+
+  /// 关掉统计：把这台手机交过的都删掉
+  Future<void> deleteAnalytics(String installId) => request(
+        () => dio.delete('/analytics/install', data: {'install_id': installId}, options: SeriesApiClient.anonymous),
+        (_) {},
+      );
+
+  // MARK: 推送（汪一下）
+
+  /// 登记这台手机能收推送：iOS 的 deviceToken、安卓阿里云推送的 deviceId
+  Future<void> registerPushDevice({required String platform, required String token, String? appVersion}) => request(
+        () => dio.put('/me/push-device', data: {'platform': platform, 'token': token, 'app_version': appVersion}),
+        (_) {},
+      );
+
+  Future<void> removePushDevice(String token) =>
+      request(() => dio.delete('/me/push-device', data: {'token': token}), (_) {});
+
   /// 已解锁的犬种：key → 第一次解锁的日期（yyyy-MM-dd）
   Future<Map<String, String>> breedUnlocks() => request(
         () => dio.get('/breeds'),

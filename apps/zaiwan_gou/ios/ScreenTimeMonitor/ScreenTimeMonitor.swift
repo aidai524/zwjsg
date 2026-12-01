@@ -4,7 +4,8 @@ import WidgetKit
 
 /// 系统在后台调起的监控扩展：每天 0 点开始新的统计周期，选中的 App 用量到阈值时通知。
 /// 两类统计周期：
-/// - `.daily`：狗度阶段，只记下到了第几阶段；阈值由主 App 传进来（Flutter 按 dog_meter.dart 的规则算）
+/// - `.daily`：狗度阶段，只记下到了第几阶段；阈值由主 App 传进来（Flutter 按 dog_meter.dart 的规则算）。
+///   用户分别选了短视频、游戏、聊天办公的 App 的话，同一个周期里还记每类到了哪个时长档（判定犬种用）
 /// - `lock.<id>`：单个 App 限时，用满了就挡住那些 App、狗版的你打来电话（响铃的通知），0 点解开
 final class ScreenTimeMonitor: DeviceActivityMonitor {
   override func intervalDidStart(for activity: DeviceActivityName) {
@@ -37,6 +38,11 @@ final class ScreenTimeMonitor: DeviceActivityMonitor {
   override func eventDidReachThreshold(_ event: DeviceActivityEvent.Name, activity: DeviceActivityName) {
     super.eventDidReachThreshold(event, activity: activity)
     if activity == .daily {
+      // 按类别判定犬种：某类（短视频、游戏、聊天办公）用到了一个时长档
+      if let category = ScreenTimeStore.categoryEvent(of: event) {
+        ScreenTimeStore.recordCategory(category.kind, category.minutes)
+        return
+      }
       guard let stage = ScreenTimeStore.stage(of: event) else { return }
       ScreenTimeStore.recordStage(stage)
       let thresholds = ScreenTimeStore.thresholds

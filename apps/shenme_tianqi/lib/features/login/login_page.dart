@@ -126,7 +126,7 @@ class _LoginPageState extends State<LoginPage> {
             loading: _loggingIn,
             onPressed: _phoneOk && _code.text.trim().length == 6 ? _login : null,
           ),
-          const SourceNote('微信登录接入中 · 账号和“再玩我是狗”各自独立'),
+          const SourceNote('账号和“再玩我是狗”各自独立'),
         ],
       ),
     );

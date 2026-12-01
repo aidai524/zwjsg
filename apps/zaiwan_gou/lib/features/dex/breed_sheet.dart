@@ -6,13 +6,17 @@ import '../../core/breeds.dart';
 import '../../core/dog_meter.dart';
 import '../../core/festivals.dart';
 import '../../core/screen_time_channel.dart';
-import '../../widgets/my_avatar.dart';
+import '../../widgets/breed_image.dart';
 import '../card/card_page.dart';
+import 'breed_categories_sheet.dart';
 
 extension BreedDisplay on Breed {
   /// iOS 拿不到 App 类别、拿起次数和时段，只能在手机上判定传说「狼」（连续做人）、稀有「金毛寻回犬」（一天比一天刷得少）
-  /// 和节日限定的（只看日期和阶段）
+  /// 和节日限定的（只看日期和阶段）；用户分别选了短视频、游戏、聊天办公的 App 以后，还能判定 [AppState.iosCategoryBreeds]
   bool get judgedOnIos => key == 'wolf' || key == 'retriever' || rarity == Rarity.limited;
+
+  /// iPhone 选了分类就能判定的（柯基、边牧、社畜柴犬、串串）
+  bool get judgedOnIosWithCategories => AppState.iosCategoryBreeds.contains(key);
 
   /// 怎么判：狼看连续做人的进度，不用写
   String? get howJudged => switch (key) {
@@ -49,24 +53,6 @@ String breedDateLabel(String date) {
   return d.year == DateTime.now().year ? '${d.month} 月 ${d.day} 日' : '${d.year} 年 ${d.month} 月 ${d.day} 日';
 }
 
-/// 没解锁的犬种：用自己的形象画一个剪影
-class BreedSilhouette extends StatelessWidget {
-  const BreedSilhouette({super.key, required this.stage, required this.size});
-
-  final int stage;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return Opacity(
-      opacity: 0.22,
-      child: ColorFiltered(
-        colorFilter: const ColorFilter.mode(Pop.ink, BlendMode.srcIn),
-        child: MyAvatar(stage: stage, size: size, evolved: false),
-      ),
-    );
-  }
-}
 
 Future<void> showBreedSheet(BuildContext context, Breed breed) => showModalBottomSheet<void>(
       context: context,
@@ -122,9 +108,7 @@ class BreedSheet extends StatelessWidget {
                 ),
                 clipBehavior: Clip.antiAlias,
                 alignment: Alignment.bottomCenter,
-                child: owned
-                    ? MyAvatar(stage: breed.previewStage, size: 156, evolved: false)
-                    : BreedSilhouette(stage: breed.previewStage, size: 156),
+                child: BreedImage(breed: breed, size: 156, silhouette: !owned),
               ),
             ),
             const SizedBox(height: 12),
@@ -146,9 +130,21 @@ class BreedSheet extends StatelessWidget {
               const SizedBox(height: 8),
               WolfProgress(streak: state.humanStreakNow),
             ],
-            if (iosOnly) ...[
+            if (iosOnly && breed.judgedOnIosWithCategories && !(state.screenTime?.hasBreedCategories ?? false)) ...[
               const SizedBox(height: 12),
-              const Text('iPhone 不让 App 知道你用的是哪类 App、什么时候用的，这种狗暂时只能在安卓上变。',
+              const Text('苹果不告诉我们你用的是哪类 App。分别选出你刷短视频、玩游戏、聊天办公的 App，iPhone 也能变这种狗。',
+                  style: TextStyle(fontSize: 13, color: Pop.muted, height: 1.5)),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () => showBreedCategoriesSheet(context),
+                  child: const Text('去选分类', style: TextStyle(fontWeight: FontWeight.w900, color: Pop.ink)),
+                ),
+              ),
+            ] else if (iosOnly && !breed.judgedOnIosWithCategories) ...[
+              const SizedBox(height: 12),
+              const Text('这种狗要知道你几点刷、拿起手机几次，iPhone 拿不到，只能在安卓上变。',
                   style: TextStyle(fontSize: 13, color: Pop.muted, height: 1.5)),
             ],
           ],
