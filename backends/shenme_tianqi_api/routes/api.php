@@ -1,11 +1,15 @@
 <?php
 
+use App\Http\Controllers\Api\AnalyticsController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AvatarController;
+use App\Http\Controllers\Api\BoardController;
 use App\Http\Controllers\Api\CareGroupController;
 use App\Http\Controllers\Api\CityController;
+use App\Http\Controllers\Api\DexController;
 use App\Http\Controllers\Api\MeController;
 use App\Http\Controllers\Api\MuteController;
+use App\Http\Controllers\Api\QuipController;
 use App\Http\Controllers\Api\ReminderController;
 use App\Http\Controllers\Api\WeatherController;
 use Illuminate\Support\Facades\Route;
@@ -17,10 +21,21 @@ Route::prefix('v1')->group(function () {
     // 从“再玩我是狗”导入形象：不登录也能用，App 先存在手机上，登录后再传上来
     Route::post('avatar/import', [AvatarController::class, 'import'])->middleware('throttle:10,1');
 
+    // 匿名使用统计（2026-12-01）：不登录，只交事件次数和随机安装号；设置里关掉时删掉这台手机交过的
+    Route::post('analytics/events', [AnalyticsController::class, 'store'])->middleware('throttle:30,1');
+    Route::delete('analytics/install', [AnalyticsController::class, 'destroy'])->middleware('throttle:10,1');
+
+    // 投稿页要的：能投哪些天气、字数上限
+    Route::get('quips/meta', [QuipController::class, 'meta']);
+
     // 不登录也能看天气（先看再注册）
     Route::middleware('throttle:weather')->group(function () {
         Route::get('cities/search', [CityController::class, 'search']);
+        // 定位：坐标先在手机上四舍五入到 0.1°，只查是哪个区县，不存
+        Route::get('cities/locate', [CityController::class, 'locate']);
         Route::get('weather/{locationId}', [WeatherController::class, 'show']);
+        Route::get('weather/{locationId}/minutely', [WeatherController::class, 'minutely']);
+        Route::get('board', [BoardController::class, 'show']);
         // 桌面小组件自己定时来取，不登录
         Route::get('widget/{locationId}', [WeatherController::class, 'widget']);
     });
@@ -49,6 +64,12 @@ Route::prefix('v1')->group(function () {
         Route::post('reminders', [ReminderController::class, 'store']);
         Route::get('reminders/inbox', [ReminderController::class, 'inbox']);
         Route::post('reminders/{reminder}/ack', [ReminderController::class, 'ack']);
+
+        Route::get('me/dex', [DexController::class, 'index']);
+        Route::put('me/dex', [DexController::class, 'sync']);
+
+        Route::get('quips/submissions', [QuipController::class, 'index']);
+        Route::post('quips/submissions', [QuipController::class, 'store'])->middleware('throttle:20,1');
 
         Route::get('mutes', [MuteController::class, 'index']);
         Route::post('mutes', [MuteController::class, 'store']);

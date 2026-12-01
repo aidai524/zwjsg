@@ -13,9 +13,21 @@ use RuntimeException;
  */
 class QWeatherClient
 {
-    public function cityLookup(string $keyword): array
+    /**
+     * 城市搜索。$keyword 可以是名字、LocationID，也可以是“经度,纬度”（坐标反查，定位用）；
+     * $adm 限定在某个省份里找（重名的城市）
+     */
+    public function cityLookup(string $keyword, ?string $adm = null): array
     {
-        return $this->get('/geo/v2/city/lookup', ['location' => $keyword, 'number' => 10, 'range' => 'cn'])['location'] ?? [];
+        $query = ['location' => $keyword, 'number' => 10, 'range' => 'cn'] + ($adm ? ['adm' => $adm] : []);
+
+        return $this->get('/geo/v2/city/lookup', $query)['location'] ?? [];
+    }
+
+    /** 分钟级降水（只有中国境内）：未来 2 小时每 5 分钟。这个接口还是 v7 的路径，参数是“经度,纬度” */
+    public function minutely(string $lat, string $lon): array
+    {
+        return $this->get('/v7/minutely/5m', ['location' => "{$lon},{$lat}"]);
     }
 
     // 下面都按经纬度查询，最多两位小数。localTime 让时间带本地时区，默认是 UTC
