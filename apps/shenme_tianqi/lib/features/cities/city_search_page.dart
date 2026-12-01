@@ -6,6 +6,7 @@ import 'package:pop_ui/pop_ui.dart';
 
 import '../../core/api_client.dart';
 import '../../core/app_state.dart';
+import '../../core/location.dart';
 import '../../core/models.dart';
 import '../../widgets/common.dart';
 
@@ -23,6 +24,7 @@ class _CitySearchPageState extends State<CitySearchPage> {
   Timer? _debounce;
   List<CityHit> _hits = [];
   bool _loading = false;
+  bool _locating = false;
   String? _error;
 
   static const _hot = ['北京', '上海', '广州', '深圳', '成都', '杭州', '武汉', '西安', '重庆', '哈尔滨'];
@@ -56,6 +58,26 @@ class _CitySearchPageState extends State<CitySearchPage> {
       if (mounted) setState(() => _error = e.message);
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  /// 用我的位置：点了才要权限、才定位一次，只要区县级；拒绝了照样能手动搜
+  Future<void> _locate() async {
+    setState(() {
+      _locating = true;
+      _error = null;
+    });
+    try {
+      final hit = await AppScope.read(context).locateCity();
+      if (!mounted) return;
+      setState(() => _locating = false);
+      await _pick(hit);
+    } on LocationException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } on ApiException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted && _locating) setState(() => _locating = false);
     }
   }
 
@@ -106,6 +128,24 @@ class _CitySearchPageState extends State<CitySearchPage> {
                 icon: Icon(Icons.search, color: Pop.ink),
               ),
             ),
+          ),
+          const SizedBox(height: 12),
+          // 定位（2026-12-01）：只要大致位置，找到所在的区县；不点就不要权限
+          OutlinedButton.icon(
+            onPressed: _locating ? null : _locate,
+            icon: _locating
+                ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2.5, color: Pop.ink))
+                : const Icon(Icons.near_me_outlined, color: Pop.ink),
+            label: Text(_locating ? '正在找你所在的区县…' : '用我的位置', style: const TextStyle(color: Pop.ink, fontWeight: FontWeight.w800)),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              side: const BorderSide(color: Pop.ink, width: 2),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.only(top: 6),
+            child: Text('只用大致位置找到区县，用一次就停，不记录你去过哪。', style: PopText.small),
           ),
           const SizedBox(height: 16),
           if (_loading) const Center(child: Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator())),

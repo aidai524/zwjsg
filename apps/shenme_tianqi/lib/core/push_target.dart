@@ -1,5 +1,5 @@
 /// 点开一条推送要去哪（后端推送数据里的 type，见后端 App\Support\PushChannels）：
-/// - morning（早安播报）、alert（预警）：首页翻到那个城市，预警的全文在严肃模式里
+/// - morning（早安播报）、alert（预警）、rain_soon（变天提醒）：首页翻到那个城市，预警的全文在严肃模式里
 /// - care_reminder（家人的提醒）：关心群“收到的”
 /// - care_ack（“收到 ♥”回执）：那个群
 class PushTarget {
@@ -15,6 +15,7 @@ class PushTarget {
     switch (data['type']) {
       case 'morning':
       case 'alert':
+      case 'rain_soon':
         final id = data['location_id'];
         return PushTarget('/', locationId: id == null || id.isEmpty ? null : id);
       case 'care_reminder':

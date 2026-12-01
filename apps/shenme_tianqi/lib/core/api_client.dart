@@ -26,6 +26,37 @@ class WeatherApi extends SeriesApiClient {
         (d) => _dataList(d).map(CityHit.fromJson).toList(),
       );
 
+  /// 定位：坐标（已经四舍五入到 0.1°）换成所在的区县。服务端不存；找不到时抛 404 的 [ApiException]
+  Future<CityHit> locate(double lat, double lon) => request(
+        () => dio.get('/cities/locate', queryParameters: {'lat': lat, 'lon': lon}),
+        (d) => CityHit.fromJson(_data(d)),
+      );
+
+  /// 接下来两小时的降水（只有中国境内有；拿不到时抛 [ApiException]，页面不显示这一块）
+  Future<Minutely> minutely(String locationId) =>
+      request(() => dio.get('/weather/$locationId/minutely'), (d) => Minutely.fromJson(_data(d)));
+
+  /// 全国鬼天气榜
+  Future<Board> board() => request(() => dio.get('/board'), (d) => Board.fromJson(_data(d)));
+
+  /// 投稿页要的：能投哪些天气、字数上限
+  Future<QuipMeta> quipMeta() => request(() => dio.get('/quips/meta'), (d) => QuipMeta.fromJson(_data(d)));
+
+  // ---- 匿名使用统计（不登录，只交事件次数和随机安装号） ----
+
+  Future<void> sendAnalytics({required String installId, required String platform, required List<Map<String, Object>> days}) =>
+      request(
+        () => dio.post('/analytics/events',
+            data: {'install_id': installId, 'platform': platform, 'days': days}, options: SeriesApiClient.anonymous),
+        (_) {},
+      );
+
+  /// 关掉统计：把这台手机交过的都删掉
+  Future<void> deleteAnalytics(String installId) => request(
+        () => dio.delete('/analytics/install', data: {'install_id': installId}, options: SeriesApiClient.anonymous),
+        (_) {},
+      );
+
   /// [unit] 只影响服务端拼的句子（如秋裤理由）；数字一律是摄氏度
   Future<WeatherData> weather(String locationId, {int? level, String? adm, String? unit}) => request(
         () => dio.get('/weather/$locationId', queryParameters: {
@@ -110,6 +141,26 @@ class WeatherApi extends SeriesApiClient {
       request(() => dio.get('/reminders/inbox'), (d) => _dataList(d).map(InboxItem.fromJson).toList());
 
   Future<void> ack(int reminderId) => request(() => dio.post('/reminders/$reminderId/ack'), (_) {});
+
+  // ---- 天气图鉴（登录后备份） ----
+
+  Future<List<DexUnlock>> dex() => request(() => dio.get('/me/dex'), (d) => _dataList(d).map(DexUnlock.fromJson).toList());
+
+  /// 把手机上的记录传上去，返回服务端合好的全部（同一项留更早的那天）
+  Future<List<DexUnlock>> syncDex(List<DexUnlock> items) => request(
+        () => dio.put('/me/dex', data: {'items': [for (final i in items) i.toJson()]}),
+        (d) => _dataList(d).map(DexUnlock.fromJson).toList(),
+      );
+
+  // ---- 投稿吐槽（登录后才能投） ----
+
+  Future<List<QuipSubmission>> mySubmissions() =>
+      request(() => dio.get('/quips/submissions'), (d) => _dataList(d).map(QuipSubmission.fromJson).toList());
+
+  Future<QuipSubmission> submitQuip({required String trigger, required int level, required String text}) => request(
+        () => dio.post('/quips/submissions', data: {'trigger': trigger, 'level': level, 'text': text}),
+        (d) => QuipSubmission.fromJson(_data(d)),
+      );
 
   /// 静音某人（对方不知道）
   Future<void> muteUser(int userId) => request(() => dio.post('/mutes', data: {'muted_user_id': userId}), (_) {});

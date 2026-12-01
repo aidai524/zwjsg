@@ -36,6 +36,7 @@ class PushPlugin(private val activity: Activity, messenger: BinaryMessenger) {
         const val CHANNEL_MORNING = "morning"
         const val CHANNEL_ALERT = "alert"
         const val CHANNEL_CARE = "care"
+        const val CHANNEL_RAIN = "rain"
         private const val REQ_NOTIFY = 41
 
         /** 问过安卓 13 的通知权限没有（问过还没开的，只能去系统设置开） */
@@ -87,7 +88,7 @@ class PushPlugin(private val activity: Activity, messenger: BinaryMessenger) {
             }
         }
 
-        /** 三个通知渠道，用户可以在系统设置里分别关。推送到了没建的渠道上安卓不显示，所以初始化时就建好 */
+        /** 四个通知渠道，用户可以在系统设置里分别关。推送到了没建的渠道上安卓不显示，所以初始化时就建好 */
         fun createChannels(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
@@ -98,6 +99,7 @@ class PushPlugin(private val activity: Activity, messenger: BinaryMessenger) {
             channel(CHANNEL_MORNING, "早安播报", NotificationManager.IMPORTANCE_DEFAULT, "每天早上一句话天气，按常驻城市")
             channel(CHANNEL_ALERT, "天气预警", NotificationManager.IMPORTANCE_HIGH, "常驻城市新发布黄色及以上预警时推一次，原文照登")
             channel(CHANNEL_CARE, "关心提醒", NotificationManager.IMPORTANCE_HIGH, "关心群里家人的提醒，和你的提醒被点了“收到 ♥”")
+            channel(CHANNEL_RAIN, "下雨提醒", NotificationManager.IMPORTANCE_DEFAULT, "常驻城市一小时内要下雨、下雪时提醒一次")
         }
 
         /** 用户点开了一条推送（PushReceiver 交过来）：Flutter 在接就马上交，没在接就先放着 */

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -5,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shenme_tianqi/app.dart';
+import 'package:shenme_tianqi/core/analytics.dart';
 import 'package:shenme_tianqi/core/api_client.dart';
 import 'package:shenme_tianqi/core/app_state.dart';
 import 'package:shenme_tianqi/core/licenses.dart';
@@ -66,6 +68,19 @@ class PushApi extends WeatherApi {
   @override
   Future<WeatherData> weather(String locationId, {int? level, String? adm, String? unit}) =>
       Future.error(ApiException('测试里不查天气'));
+
+  /// 匿名统计交上来的（打开 App 时会交一次）
+  final analytics = <List<Map<String, Object>>>[];
+
+  @override
+  Future<void> sendAnalytics({required String installId, required String platform, required List<Map<String, Object>> days}) async =>
+      analytics.add(days);
+
+  @override
+  Future<List<DexUnlock>> dex() async => const [];
+
+  @override
+  Future<List<DexUnlock>> syncDex(List<DexUnlock> items) async => items;
 }
 
 /// 假的原生推送插件：记下 Flutter 调了什么
@@ -137,6 +152,7 @@ void main() {
       expect(PushTarget.from({'type': 'morning', 'location_id': '101280101'}), const PushTarget('/', locationId: '101280101'));
       expect(PushTarget.from({'type': 'alert', 'location_id': '101280101'}), const PushTarget('/', locationId: '101280101'));
       expect(PushTarget.from({'type': 'alert'}), const PushTarget('/'));
+      expect(PushTarget.from({'type': 'rain_soon', 'location_id': '101280101'}), const PushTarget('/', locationId: '101280101'));
       expect(PushTarget.from({'type': 'care_reminder', 'reminder_id': '3'}), const PushTarget('/care?tab=inbox'));
       expect(PushTarget.from({'type': 'care_ack', 'reminder_id': '3', 'care_group_id': '7'}), const PushTarget('/care/7'));
       expect(PushTarget.from({'type': 'care_ack'}), const PushTarget('/care'));
@@ -150,7 +166,7 @@ void main() {
         if (!f.path.endsWith('.php')) continue;
         types.addAll(RegExp(r"'type' => '(\w+)'").allMatches(f.readAsStringSync()).map((m) => m[1]!));
       }
-      expect(types, {'morning', 'alert', 'care_reminder', 'care_ack'});
+      expect(types, {'morning', 'alert', 'rain_soon', 'care_reminder', 'care_ack'});
       for (final t in types) {
         expect(PushTarget.from({'type': t}), isNotNull, reason: t);
       }
@@ -176,7 +192,7 @@ void main() {
     final kotlin = File('android/app/src/main/kotlin/com/zwjsg/shenme_tianqi/PushPlugin.kt').readAsStringSync();
     final backend = RegExp(r"const (\w+) = '(\w+)';").allMatches(php).map((m) => m[2]).toSet();
     final android = RegExp(r'const val CHANNEL_\w+ = "(\w+)"').allMatches(kotlin).map((m) => m[1]).toSet();
-    expect(backend, {'morning', 'alert', 'care'});
+    expect(backend, {'morning', 'alert', 'care', 'rain'});
     expect(android, backend);
   });
 
@@ -261,6 +277,9 @@ void main() {
       expect(find.byType(HomePage), findsOneWidget);
       expect(state.currentCity, 1);
       expect(find.text('广州'), findsWidgets);
+      // 点开推送记一次匿名统计（估早安推送的打开率）
+      final days = jsonDecode((await SharedPreferences.getInstance()).getString(Analytics.kDays) ?? '{}') as Map;
+      expect(days.values.map((d) => (d as Map)['push_opened'] ?? 0).fold<int>(0, (a, b) => a + (b as int)), 1);
     });
 
     testWidgets('“收到 ♥”回执：打开那个群', (tester) async {

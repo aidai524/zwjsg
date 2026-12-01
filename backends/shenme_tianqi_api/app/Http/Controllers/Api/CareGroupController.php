@@ -139,6 +139,7 @@ class CareGroupController extends Controller
                 'id' => $m->id,
                 'nickname' => $m->displayName(),
                 'avatar_url' => $m->avatarUrl(),
+                'avatar_preset' => $m->avatar_preset,
                 'is_me' => $m->is($me),
                 // 只给城市名，不给更细的位置
                 'city' => $m->homeCity?->name,

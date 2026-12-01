@@ -17,5 +17,8 @@ final class PushChannels
     /** 关心群的提醒和“收到 ♥”回执：点开看收到的提醒、或者那个群 */
     public const CARE = 'care';
 
-    public const ALL = [self::MORNING, self::ALERT, self::CARE];
+    /** 变天临时提醒（一小时内要下雨、下雪）：点开看常驻城市。和官方预警分开，能单独关 */
+    public const RAIN = 'rain';
+
+    public const ALL = [self::MORNING, self::ALERT, self::CARE, self::RAIN];
 }

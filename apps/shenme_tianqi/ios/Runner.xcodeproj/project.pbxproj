@@ -17,6 +17,7 @@
 		4F8545DBFE80A5ABEAC6A6FE /* HomeWidgetPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3C30CE658A54F31BE9FC97F /* HomeWidgetPlugin.swift */; };
 		E3D05A12DE607640FA078784 /* PushPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEFC5B21431901D797CBFD6A /* PushPlugin.swift */; };
 		F1D7AAE96320664BC2F543F5 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = CF2CC7DCB9C0E79D979E6F1C /* PrivacyInfo.xcprivacy */; };
+		3AF51890F2D14C3A8F3447A2 /* LocationPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = D96D842FD40F4BA7B6BC7EB3 /* LocationPlugin.swift */; };
 		52B3947E8A8C80A7B7435975 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4BE5DBC1E416FC23BBCA023A /* Pods_Runner.framework */; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
@@ -101,6 +102,7 @@
 		F3C30CE658A54F31BE9FC97F /* HomeWidgetPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeWidgetPlugin.swift; sourceTree = "<group>"; };
 		DEFC5B21431901D797CBFD6A /* PushPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = PushPlugin.swift; sourceTree = "<group>"; };
 		CF2CC7DCB9C0E79D979E6F1C /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		D96D842FD40F4BA7B6BC7EB3 /* LocationPlugin.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = LocationPlugin.swift; sourceTree = "<group>"; };
 		FF58176D1B028C7A5CA418CE /* Pods-RunnerTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.debug.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.debug.xcconfig"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -224,6 +226,7 @@
 				F3C30CE658A54F31BE9FC97F /* HomeWidgetPlugin.swift */,
 				DEFC5B21431901D797CBFD6A /* PushPlugin.swift */,
 				CF2CC7DCB9C0E79D979E6F1C /* PrivacyInfo.xcprivacy */,
+				D96D842FD40F4BA7B6BC7EB3 /* LocationPlugin.swift */,
 			);
 			path = Runner;
 			sourceTree = "<group>";
@@ -491,6 +494,7 @@
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				4F8545DBFE80A5ABEAC6A6FE /* HomeWidgetPlugin.swift in Sources */,
 				E3D05A12DE607640FA078784 /* PushPlugin.swift in Sources */,
+				3AF51890F2D14C3A8F3447A2 /* LocationPlugin.swift in Sources */,
 				17225E90B42117C6FA18500B /* WidgetShared.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

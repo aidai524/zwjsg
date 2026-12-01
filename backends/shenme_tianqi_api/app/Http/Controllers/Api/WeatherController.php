@@ -48,7 +48,7 @@ class WeatherController extends Controller
         }
 
         $view = $interpreter->interpret($snap, $adm, $unit);
-        $view['quip'] = $quips->pick($view['quip_trigger'], $level, $user ? 'u'.$user->id : 'ip'.$request->ip());
+        $view['quip'] = $quips->pick($view['quip_trigger'], $level, $user ? 'u'.$user->id : 'ip'.$request->ip(), $adm);
         $view['level'] = $level;
 
         return response()->json([
@@ -57,6 +57,21 @@ class WeatherController extends Controller
                 'view' => $view,
             ],
         ]);
+    }
+
+    /**
+     * 接下来两小时的降水（和风分钟级降水，每 5 分钟一格，只有中国境内有）：天气详情页的“接下来两小时”。
+     * 拿不到时 503，App 不显示这一块
+     */
+    public function minutely(string $locationId, WeatherService $weather): JsonResponse
+    {
+        abort_unless(preg_match('/^[A-Za-z0-9]{1,32}$/', $locationId) === 1, 404);
+
+        try {
+            return response()->json(['data' => $weather->minutely($locationId)]);
+        } catch (\RuntimeException) {
+            abort(503, '分钟级降水暂时拿不到');
+        }
     }
 
     /** 桌面小组件上决策卡的短名字，顺序就是显示顺序；和 App 天气卡的 WeatherCard.shortTitles 一致 */

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -6,11 +8,13 @@ import 'package:pop_ui/pop_ui.dart';
 import 'core/app_state.dart';
 import 'core/push_channel.dart';
 import 'core/push_target.dart';
+import 'features/board/board_page.dart';
 import 'features/card/weather_card_page.dart';
 import 'features/care/care_page.dart';
 import 'features/care/group_page.dart';
 import 'features/cities/cities_page.dart';
 import 'features/cities/city_search_page.dart';
+import 'features/dex/dex_page.dart';
 import 'features/home/decision_page.dart';
 import 'features/home/home_page.dart';
 import 'features/home/weather_detail_page.dart';
@@ -18,6 +22,7 @@ import 'features/login/login_page.dart';
 import 'features/onboarding/welcome_page.dart';
 import 'features/privacy/consent_page.dart';
 import 'features/privacy/privacy_page.dart';
+import 'features/quips/quip_submit_page.dart';
 import 'features/settings/settings_page.dart';
 
 class ShenmeTianqiApp extends StatefulWidget {
@@ -55,8 +60,10 @@ class _ShenmeTianqiAppState extends State<ShenmeTianqiApp> {
   }
 }
 
-/// 点开一条推送：早安播报、预警回首页翻到那个城市（重新取一次天气，预警看最新的）；关心群的打开对应的页，返回回到原来那页
+/// 点开一条推送：早安播报、预警、变天提醒回首页翻到那个城市（重新取一次天气，预警看最新的）；关心群的打开对应的页，返回回到原来那页。
+/// 每点开一条记一次匿名统计 push_opened（估早安推送的打开率）
 void openPush(GoRouter router, AppState state, Map<String, String> data) {
+  unawaited(state.analytics.record('push_opened'));
   final target = PushTarget.from(data);
   if (target == null) return;
   final i = target.locationId == null ? -1 : state.cities.indexWhere((c) => c.locationId == target.locationId);
@@ -111,6 +118,10 @@ GoRouter buildRouter(AppState state) {
         builder: (_, s) => CarePage(initialTab: s.uri.queryParameters['tab'] == 'inbox' ? 1 : 0),
       ),
       GoRoute(path: '/care/:id', builder: (_, s) => GroupPage(groupId: int.parse(s.pathParameters['id']!))),
+      // 2026-12-01：天气图鉴、全国鬼天气榜、投稿吐槽
+      GoRoute(path: '/dex', builder: (_, __) => const DexPage()),
+      GoRoute(path: '/board', builder: (_, __) => const BoardPage()),
+      GoRoute(path: '/quips/submit', builder: (_, __) => const QuipSubmitPage()),
     ],
   );
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show Platform;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -8,22 +9,28 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../features/settings/licenses_page.dart' show appVersion;
+import 'analytics.dart';
 import 'api_client.dart';
+import 'location.dart';
 import 'models.dart';
 import 'push_channel.dart';
 import 'temp_unit.dart';
 
 /// 全局状态。游客也能用：城市、毒舌档位和温度单位存本机；登录后同步到服务端（关心群需要常驻城市）。
 class AppState extends ChangeNotifier {
-  /// [api]、[avatars] 只在测试里传，换成假的
-  AppState(this._prefs, {WeatherApi? api, AvatarStore? avatars})
+  /// [api]、[avatars]、[location] 只在测试里传，换成假的
+  AppState(this._prefs, {WeatherApi? api, AvatarStore? avatars, LocationSource? location})
       : api = api ?? WeatherApi(),
-        avatars = avatars ?? const FileAvatarStore() {
+        avatars = avatars ?? const FileAvatarStore(),
+        location = location ?? const ChannelLocationSource() {
     _token = _prefs.getString(_kToken);
     _privacyAccepted = (_prefs.getInt(_kPrivacyVersion) ?? 0) >= privacyVersion;
     _onboarded = _prefs.getBool(_kOnboarded) ?? false;
     _snark = _prefs.getInt(_kSnark) ?? 1;
     _unit = TempUnit.fromKey(_prefs.getString(_kTempUnit));
+    _preset = AvatarPreset.byName(_prefs.getString(_kPreset)) ?? AvatarPreset.fallback;
+    _dex = _loadDex();
+    _freshDex = [...?_prefs.getStringList(_kDexFresh)];
     final raw = _prefs.getString(_kCities);
     if (raw != null) {
       _cities = (jsonDecode(raw) as List).map((e) => City.fromJson(Map<String, dynamic>.from(e as Map))).toList();
@@ -58,8 +65,9 @@ class AppState extends ChangeNotifier {
   /// 2：2026-11-18 可以从“再玩我是狗”导入卡通形象，登录后存服务端、关心群里的家人能看到
   /// 3：2026-11-18 天气卡能存进相册（只写入）、用系统分享面板发出去
   /// 4：2026-11-20 登录验证码短信由阿里云发送
-  ///   （2026-12-01 补了推送设备号、阿里云移动推送 SDK、预警推送记录和最近打开日期：还没发出去，不加版本）
-  static const privacyVersion = 4;
+  /// 5：2026-12-01 定位（只要大致位置，用一次查区县，不存）、匿名使用统计、投稿吐槽、天气图鉴登录后存服务端；
+  ///   推送：推送设备号、安卓的阿里云移动推送 SDK、预警推送记录和最近打开日期
+  static const privacyVersion = 5;
 
   bool _privacyAccepted = false;
 
@@ -85,6 +93,9 @@ class AppState extends ChangeNotifier {
   static const _kCities = 'cities';
   static const _kPrivacyVersion = 'privacy_version';
   static const _kAvatarPending = 'avatar_pending_upload';
+  static const _kPreset = 'avatar_preset';
+  static const _kDex = 'dex_unlocks';
+  static const _kDexFresh = 'dex_fresh';
 
   /// 登记过的推送设备号。安卓原生（PushPlugin.kt）看它判断打开 App 时要不要启动推送 SDK，名字别改
   static const _kPushToken = 'push_token';
@@ -92,6 +103,11 @@ class AppState extends ChangeNotifier {
   final SharedPreferences _prefs;
   final WeatherApi api;
   final AvatarStore avatars;
+  final LocationSource location;
+
+  /// 匿名使用统计（只记几种事件的次数，设置里能关）
+  late final Analytics analytics =
+      Analytics(_prefs, api, consented: () => _privacyAccepted, platform: Platform.isIOS ? 'ios' : 'android');
 
   String? _token;
   bool _onboarded = false;
@@ -133,13 +149,119 @@ class AppState extends ChangeNotifier {
     final last = _fetchedAt[city.locationId];
     if (!force && last != null && DateTime.now().difference(last) < const Duration(minutes: 10)) return;
     try {
-      _weather[city.locationId] = await api.weather(city.locationId, level: _snark, adm: city.adm, unit: _unit.key);
+      final data = await api.weather(city.locationId, level: _snark, adm: city.adm, unit: _unit.key);
+      _weather[city.locationId] = data;
       _fetchedAt[city.locationId] = DateTime.now();
       _errors.remove(city.locationId);
+      _unlockDex(city, data);
     } on ApiException catch (e) {
       _errors[city.locationId] = e.message;
     }
     notifyListeners();
+  }
+
+  // ---- 定位 ----
+
+  /// 用我的位置：拿大致位置（手机上已经四舍五入到 0.1°），问服务端是哪个区县。
+  /// 没给权限、定位关着时抛 [LocationException]，服务端找不到时抛 [ApiException]，都带着给用户看的话
+  Future<CityHit> locateCity() async {
+    final (lat, lon) = await location.coarse();
+    try {
+      return await api.locate(lat, lon);
+    } on ApiException catch (e) {
+      if (e.statusCode == 404) throw ApiException('没找到你所在的城市，手动搜一下吧', statusCode: 404);
+      rethrow;
+    }
+  }
+
+  // ---- 天气图鉴 ----
+
+  Map<String, DexUnlock> _dex = {};
+  List<String> _freshDex = [];
+
+  /// 解锁了哪几项（key → 哪天、在哪个城市）
+  Map<String, DexUnlock> get dexUnlocks => Map.unmodifiable(_dex);
+
+  /// 刚解锁、还没弹过庆祝的（严肃模式时先攒着，回到平常再弹）
+  List<String> get freshDex => List.unmodifiable(_freshDex);
+
+  Map<String, DexUnlock> _loadDex() {
+    final raw = _prefs.getString(_kDex);
+    if (raw == null) return {};
+    try {
+      final list = (jsonDecode(raw) as List).whereType<Map>().map((e) => DexUnlock.fromJson(Map<String, dynamic>.from(e)));
+      return {for (final u in list) u.key: u};
+    } on FormatException {
+      return {};
+    }
+  }
+
+  Future<void> _saveDex() async {
+    await _prefs.setString(_kDex, jsonEncode([for (final u in _dex.values) u.toJson()]));
+    await _prefs.setStringList(_kDexFresh, _freshDex);
+  }
+
+  /// 经历过才算：只在常驻城市和临时城市（出差、旅行，人在那儿）解锁，长期关注的别人的城市不算
+  void _unlockDex(City city, WeatherData w) {
+    if (!city.isHome && !city.isTemporary) return;
+    final added = <DexUnlock>[];
+    for (final key in w.dex) {
+      if (_dex.containsKey(key)) continue;
+      final u = DexUnlock(key: key, date: _day(DateTime.now()), city: city.name);
+      _dex[key] = u;
+      _freshDex.add(key);
+      added.add(u);
+    }
+    if (added.isEmpty) return;
+    unawaited(_saveDex());
+    if (isLoggedIn) unawaited(_pushDex(added));
+  }
+
+  Future<void> _pushDex(List<DexUnlock> items) async {
+    try {
+      await api.syncDex(items);
+    } on ApiException {
+      // 下次登录时整体再对一遍
+    }
+  }
+
+  /// 庆祝弹过了
+  Future<void> dexCelebrated(String key) async {
+    _freshDex.remove(key);
+    await _prefs.setStringList(_kDexFresh, _freshDex);
+    notifyListeners();
+  }
+
+  /// 登录后：手机上的传上去，服务端的（比如换手机前解锁的）拿回来
+  Future<void> _syncDex() async {
+    try {
+      final merged = await api.syncDex(_dex.values.toList());
+      _dex = {for (final u in merged) u.key: u};
+      await _saveDex();
+    } on ApiException {
+      // 离线时先用手机上的
+    }
+  }
+
+  // ---- 预设形象 ----
+
+  AvatarPreset _preset = AvatarPreset.fallback;
+
+  /// 挑的那张预设脸（和“再玩我是狗”同一套 7 张）。导入了照片形象的照片优先
+  AvatarPreset get avatarPreset => _preset;
+
+  /// 换一张脸：先存手机上，登录了再传服务端（关心群里的家人看到的是这张）
+  Future<void> setAvatarPreset(AvatarPreset p) async {
+    _preset = p;
+    await _prefs.setString(_kPreset, p.name);
+    notifyListeners();
+    if (isLoggedIn) {
+      try {
+        await api.updateSettings({'avatar_preset': p.name});
+      } on ApiException {
+        // 下次登录时再传
+      }
+    }
   }
 
   // ---- 预警横幅 ----
@@ -376,8 +498,10 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       rethrow;
     }
-    // 打开了早安播报或预警推送：要用到通知了，还没问过就问一下（问过的不会再弹）
-    if ((next.morningOn && !old.morningOn) || (next.alertOn && !old.alertOn)) unawaited(registerPush(ask: true));
+    // 打开了早安播报、预警推送或变天提醒：要用到通知了，还没问过就问一下（问过的不会再弹）
+    if ((next.morningOn && !old.morningOn) || (next.alertOn && !old.alertOn) || (next.rainOn && !old.rainOn)) {
+      unawaited(registerPush(ask: true));
+    }
   }
 
   // ---- 推送设备 ----
@@ -553,6 +677,7 @@ class AppState extends ChangeNotifier {
   Future<void> completeOnboarding() async {
     _onboarded = true;
     await _prefs.setBool(_kOnboarded, true);
+    unawaited(analytics.record('onboarded'));
     notifyListeners();
   }
 
@@ -564,16 +689,37 @@ class AppState extends ChangeNotifier {
     api.token = token;
     await _prefs.setString(_kToken, token);
     try {
-      await api.updateSettings({'snark_level': _snark, 'temp_unit': _unit.key, 'timezone': 'Asia/Shanghai'});
+      await api.updateSettings({
+        'snark_level': _snark,
+        'temp_unit': _unit.key,
+        'timezone': 'Asia/Shanghai',
+        // 手机上挑过脸就以手机上的为准；没挑过的话，下面用服务端存的
+        if (_prefs.getString(_kPreset) != null) 'avatar_preset': _preset.name,
+      });
     } on ApiException {
       // 忽略
     }
     await _syncCities();
     await _syncAvatar();
+    await _syncPreset();
+    await _syncDex();
     notifyListeners();
     // 已经开了通知的，登录后就能收推送（没开的等用到时再问）
     _pushTried = true;
     unawaited(registerPush(ask: false));
+  }
+
+  /// 换了手机、手机上没挑过脸：用服务端存的那张
+  Future<void> _syncPreset() async {
+    if (_prefs.getString(_kPreset) != null) return;
+    try {
+      final remote = AvatarPreset.byName((await api.me())['avatar_preset'] as String?);
+      if (remote == null) return;
+      _preset = remote;
+      await _prefs.setString(_kPreset, remote.name);
+    } on ApiException {
+      // 拉不到就先用呆毛
+    }
   }
 
   Future<void> logout() async {
@@ -604,6 +750,11 @@ class AppState extends ChangeNotifier {
     await _prefs.remove(_kPushToken);
     await _forgetAvatar();
     _memberAvatars.clear();
+    // 图鉴跟着账号走（登录后存在服务端）：退出时从手机上删掉，再登录时找回来
+    _dex = {};
+    _freshDex = [];
+    await _prefs.remove(_kDex);
+    await _prefs.remove(_kDexFresh);
     _cities = [for (final c in _cities) City(locationId: c.locationId, name: c.name, adm: c.adm, isHome: c.isHome)];
     await _saveCities();
   }

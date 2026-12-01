@@ -24,6 +24,10 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSLocationDefaultAccuracyReduced</key>
+	<true/>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>用你的大致位置找到所在的区县，查那里的天气。只在你点“用我的位置”时用一次，不记录你去过哪。</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>把天气卡保存到相册，方便晒给朋友。</string>
 	<key>UIApplicationSceneManifest</key>

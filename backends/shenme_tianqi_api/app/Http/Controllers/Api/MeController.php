@@ -30,6 +30,9 @@ class MeController extends Controller
             'morning_push_weekday' => ['sometimes', 'date_format:H:i'],
             'morning_push_weekend' => ['sometimes', 'date_format:H:i'],
             'alert_push_on' => ['sometimes', 'boolean'],
+            'rain_alert_on' => ['sometimes', 'boolean'],
+            // 预设形象（和“再玩我是狗”同一套 7 张脸）；null 是用回呆毛
+            'avatar_preset' => ['sometimes', 'nullable', Rule::in(config('weather.avatar_presets'))],
         ]);
 
         $request->user()->update($data);

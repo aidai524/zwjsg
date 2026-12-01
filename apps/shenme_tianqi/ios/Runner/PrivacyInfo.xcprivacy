@@ -4,12 +4,15 @@
   什么鬼天气（iOS 主 App）的隐私清单（2026-12-01 加的）。
   收集的数据照 App 里的隐私政策（lib/features/privacy/privacy_page.dart）写，改了政策要同步改这里：
   - 不登录也能用：城市、毒舌档位、温度单位只存在手机上，查天气只发城市编号，不算收集；
-  - 登录后：手机号（登录）、账号、关注的城市和常驻城市（只到城市，算粗略位置）、设置（毒舌档位、温度单位、推送时间）；
+  - 登录后：手机号（登录）、账号、关注的城市和常驻城市（只到城市，算粗略位置）、设置（毒舌档位、温度单位、推送设置、挑的预设脸）；
+  - 定位（点“用我的位置”时）：坐标在手机上粗到 0.1° 再发给服务端查区县，服务端不存；保守起见和城市一起算粗略位置；
   - 从“再玩我是狗”导入的卡通形象：登录后上传；
-  - 关心群：群名、成员、谁给谁发了哪句关心话（30 天后删），算 OtherUserContent；
-  - 推送设备号（苹果推送的 deviceToken，登录后，退出登录、注销时删）；
-  - 最近打开 App 的日期（只记日期，早安播报的“不打扰”用），算 ProductInteraction。
-  本 App 自己的代码不用要申报原因的接口（推送、小组件都不用 UserDefaults）；第三方插件自带隐私清单。
+  - 关心群（群名、成员、谁给谁发了哪句关心话，30 天后删）、投稿的吐槽、天气图鉴（登录后备份），算 OtherUserContent；
+  - 推送设备号（苹果推送的 deviceToken，登录后，退出登录、注销时删）和匿名使用统计的随机安装号，算 DeviceID；
+  - 最近打开 App 的日期（只记日期，早安播报的“不打扰”用）和匿名使用统计（几种操作的次数），算 ProductInteraction。
+  同一种数据只写一条：推送设备号和最近打开日期跟账号关联，所以 DeviceID、ProductInteraction 都写“关联”，用途写全（App 功能、统计）；
+  匿名统计本身不跟账号关联、不追踪。
+  本 App 自己的代码不用要申报原因的接口（推送、定位、小组件都不用 UserDefaults）；第三方插件自带隐私清单。
 -->
 <plist version="1.0">
 <dict>
@@ -20,7 +23,7 @@
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array>
 		<dict>
-			<!-- 推送设备号（登录后）：早安播报、预警、关心群提醒 -->
+			<!-- 推送设备号（登录后）：早安播报、预警、变天提醒、关心群提醒；匿名使用统计的随机安装号也算在这里 -->
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeDeviceID</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
@@ -30,10 +33,11 @@
 			<key>NSPrivacyCollectedDataTypePurposes</key>
 			<array>
 				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+				<string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
 			</array>
 		</dict>
 		<dict>
-			<!-- 最近打开 App 的日期：连续 7 天没打开时早安播报改成每周一次 -->
+			<!-- 最近打开 App 的日期（连续 7 天没打开时早安播报改成每周一次）；匿名使用统计：打开、点开决策卡、晒卡、点推送进来等的次数 -->
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeProductInteraction</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
@@ -43,6 +47,7 @@
 			<key>NSPrivacyCollectedDataTypePurposes</key>
 			<array>
 				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+				<string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
 			</array>
 		</dict>
 		<dict>
@@ -70,7 +75,7 @@
 			</array>
 		</dict>
 		<dict>
-			<!-- 登录后同步的关注城市和常驻城市：只到城市 -->
+			<!-- 登录后同步的关注城市和常驻城市（只到城市）；点“用我的位置”时粗到 0.1° 的坐标（服务端只查区县、不存） -->
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeCoarseLocation</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
@@ -96,7 +101,7 @@
 			</array>
 		</dict>
 		<dict>
-			<!-- 关心群：群名、成员、关心提醒和“收到 ♥” -->
+			<!-- 关心群：群名、成员、关心提醒和“收到 ♥”；投稿的吐槽；天气图鉴（登录后备份） -->
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeOtherUserContent</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
@@ -109,7 +114,7 @@
 			</array>
 		</dict>
 		<dict>
-			<!-- 设置：毒舌档位、温度单位、早安播报和预警推送的设置 -->
+			<!-- 设置：毒舌档位、温度单位、早安播报、预警推送和变天提醒的设置、挑的预设脸 -->
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeOtherDataTypes</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>

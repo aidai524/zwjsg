@@ -42,7 +42,7 @@ class SendWeatherAlerts extends Command
         $sent = 0;
         foreach ($locations as $locationId) {
             try {
-                $serious = array_values(array_filter($weather->warnings($locationId), fn (array $w) => Warnings::isSerious($w)));
+                $serious = array_values(array_filter($weather->currentWarnings($locationId), fn (array $w) => Warnings::isSerious($w)));
             } catch (\RuntimeException) {
                 continue;
             }

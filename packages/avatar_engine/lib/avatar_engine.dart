@@ -8,5 +8,6 @@ export 'src/dog_avatar.dart';
 export 'src/evolution.dart';
 export 'src/photo_dog_avatar.dart';
 export 'src/photo_sticker.dart';
+export 'src/solar_term.dart';
 export 'src/weather_avatar.dart';
 export 'src/widget_images.dart';

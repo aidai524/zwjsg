@@ -41,7 +41,8 @@ class DecisionPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          if (decisionKey == 'umbrella' || decisionKey == 'laundry') PopChart(w.hourly),
+          if (decisionKey == 'umbrella' || decisionKey == 'laundry' || decisionKey == 'commute') PopChart(w.hourly),
+          if (decisionKey == 'running') _RunningFacts(w),
           const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.all(16),
@@ -56,6 +57,43 @@ class DecisionPage extends StatelessWidget {
             ),
           ),
           SourceNote(w.attribution),
+        ],
+      ),
+    );
+  }
+}
+
+/// 跑步卡的依据：现在的体感、空气、风，接下来两小时的降水概率（都是接口给的数字）
+class _RunningFacts extends StatelessWidget {
+  const _RunningFacts(this.w);
+
+  final WeatherData w;
+
+  @override
+  Widget build(BuildContext context) {
+    final unit = AppScope.of(context).tempUnit;
+    final air = w.air;
+    final next = w.hourly.take(2).toList();
+    Widget row(String k, String v) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(children: [
+            SizedBox(width: 120, child: Text(k, style: const TextStyle(color: Pop.muted))),
+            Expanded(child: Text(v, style: const TextStyle(fontWeight: FontWeight.w800))),
+          ]),
+        );
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: Pop.card(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('现在外面', style: TextStyle(fontWeight: FontWeight.w900)),
+          const SizedBox(height: 6),
+          row('天气', w.text),
+          row('体感', unit.deg(w.feelsLike)),
+          row('空气质量', air == null ? '暂无' : '${air['category']}（指数 ${air['aqi']}）'),
+          row('风', w.wind),
+          for (final h in next) row('${h.time.toLocal().hour} 点降水概率', h.pop == null ? '暂无' : '${h.pop}%'),
         ],
       ),
     );

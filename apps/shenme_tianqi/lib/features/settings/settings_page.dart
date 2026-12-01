@@ -48,9 +48,33 @@ class SettingsPage extends StatelessWidget {
           const SizedBox(height: 28),
           const Text('我的形象', style: _heading),
           const SizedBox(height: 4),
-          const Text('从「再玩我是狗」导入卡通形象，让它在这里替你遭罪。', style: TextStyle(fontSize: 12, color: Pop.muted)),
+          const Text('挑一张脸，或者从「再玩我是狗」导入卡通形象，让它在这里替你遭罪。', style: TextStyle(fontSize: 12, color: Pop.muted)),
           const SizedBox(height: 12),
           const AvatarSection(),
+          const SizedBox(height: 28),
+          const Text('玩点别的', style: _heading),
+          const SizedBox(height: 4),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('天气图鉴'),
+            subtitle: Text('经历过的天气点亮一格 · 已解锁 ${state.dexUnlocks.length} 个'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/dex'),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('全国鬼天气榜'),
+            subtitle: const Text('每天早上看看哪儿的天气最鬼'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/board'),
+          ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('投稿吐槽'),
+            subtitle: const Text('写得好的，审核后会出现在首页'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push('/quips/submit'),
+          ),
           const SizedBox(height: 28),
           const Text('账号', style: _heading),
           const SizedBox(height: 12),
@@ -70,6 +94,7 @@ class SettingsPage extends StatelessWidget {
               onTap: () => _confirmDelete(context, state),
             ),
           ],
+          const _AnalyticsSwitch(),
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('隐私政策'),
@@ -111,7 +136,9 @@ class SettingsPage extends StatelessWidget {
   }
 }
 
-/// 我的形象：显示现在用的形象，可以从“再玩我是狗”导入、重新导入，或者用回默认形象
+/// 我的形象（2026-12-01 加了预设脸，和“再玩我是狗”同一套 7 张）：一格一张脸，默认选中现在用的；
+/// 最后一格是从“再玩我是狗”导入的形象（导入过就显示它，没导入是“导入”按钮）。导入的照片形象优先：
+/// 有导入的形象时点一张脸，先问要不要删掉导入的（想再用回「再玩我是狗」重新导出）
 class AvatarSection extends StatelessWidget {
   const AvatarSection({super.key});
 
@@ -119,59 +146,127 @@ class AvatarSection extends StatelessWidget {
     if (await showImportAvatarSheet(context) == true && context.mounted) showToast(context, '导入好了，回首页看它遭罪');
   }
 
-  Future<void> _reset(BuildContext context) async {
+  Future<void> _pick(BuildContext context, AvatarPreset p) async {
     final state = AppScope.read(context);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('用回默认形象？'),
-        content: const Text('导入的形象会从手机上删掉，登录了的话服务器上的也删掉。想再用，回「再玩我是狗」重新导出。'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('算了')),
-          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('用回默认')),
-        ],
-      ),
-    );
-    if (ok != true || !context.mounted) return;
-    try {
-      await state.clearAvatar();
-    } on ApiException catch (e) {
-      if (context.mounted) showToast(context, e.message);
+    if (state.avatar != null) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text('换成「${p.label}」？'),
+          content: const Text('导入的形象会从手机上删掉，登录了的话服务器上的也删掉。想再用，回「再玩我是狗」重新导出。'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('算了')),
+            TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('换')),
+          ],
+        ),
+      );
+      if (ok != true || !context.mounted) return;
+      try {
+        await state.clearAvatar();
+      } on ApiException catch (e) {
+        if (context.mounted) showToast(context, e.message);
+        return;
+      }
     }
+    await state.setAvatarPreset(p);
   }
 
   @override
   Widget build(BuildContext context) {
-    final imported = AppScope.of(context).avatar != null;
+    final state = AppScope.of(context);
+    final imported = state.avatar != null;
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(10),
       decoration: Pop.card(),
-      child: Row(
+      child: GridView.count(
+        crossAxisCount: 4,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: 8,
+        crossAxisSpacing: 8,
+        childAspectRatio: 0.8,
         children: [
-          const MyWeatherAvatar(temp: WeatherTemp.mild, cond: WeatherCond.cloudy, size: 64),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(imported ? '用的是导入的形象' : '现在是默认形象', style: const TextStyle(fontWeight: FontWeight.w800)),
-                if (imported)
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(0, 32),
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      alignment: Alignment.centerLeft,
-                    ),
-                    onPressed: () => _reset(context),
-                    child: const Text('用回默认形象', style: TextStyle(fontSize: 13, color: Pop.muted)),
-                  ),
-              ],
+          for (final p in AvatarPreset.values)
+            _FaceTile(
+              label: p.label,
+              selected: !imported && state.avatarPreset == p,
+              onTap: () => _pick(context, p),
+              child: WeatherAvatar(temp: WeatherTemp.mild, cond: WeatherCond.cloudy, preset: p, size: 64),
             ),
+          _FaceTile(
+            label: imported ? '重新导入' : '导入形象',
+            selected: imported,
+            onTap: () => _import(context),
+            child: imported
+                ? const MyWeatherAvatar(temp: WeatherTemp.mild, cond: WeatherCond.cloudy, size: 64)
+                : const Icon(Icons.download_outlined, size: 30, color: Pop.ink),
           ),
-          TextButton(onPressed: () => _import(context), child: Text(imported ? '重新导入' : '导入')),
         ],
       ),
+    );
+  }
+}
+
+class _FaceTile extends StatelessWidget {
+  const _FaceTile({required this.label, required this.selected, required this.onTap, required this.child});
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            color: selected ? Pop.softYellow : Pop.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: selected ? Pop.ink : Pop.gray, width: selected ? 2.5 : 1.5),
+          ),
+          child: Column(
+            children: [
+              Expanded(child: Center(child: child)),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 匿名使用统计：只交几种事件的次数和随机安装号，不跟账号关联；关掉时把这台手机交过的都删掉
+class _AnalyticsSwitch extends StatefulWidget {
+  const _AnalyticsSwitch();
+
+  @override
+  State<_AnalyticsSwitch> createState() => _AnalyticsSwitchState();
+}
+
+class _AnalyticsSwitchState extends State<_AnalyticsSwitch> {
+  @override
+  Widget build(BuildContext context) {
+    final analytics = AppScope.of(context).analytics;
+    return SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      title: const Text('匿名使用统计'),
+      subtitle: const Text('只记打开、点开决策卡、晒卡这几件事的次数，不跟账号关联，帮我们看哪里好用。关掉会删掉这台手机交过的'),
+      value: analytics.enabled,
+      activeThumbColor: Pop.ink,
+      onChanged: (v) async {
+        await analytics.setEnabled(v);
+        if (mounted) setState(() {});
+      },
     );
   }
 }
@@ -372,6 +467,15 @@ class _PushSectionState extends State<PushSection> with WidgetsBindingObserver {
               activeThumbColor: Pop.ink,
               onChanged: (v) => _update(push.copyWith(alertOn: v)),
             ),
+            const Divider(height: 1),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('变天提醒', style: TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: const Text('常驻城市一小时内要下雨下雪时提醒一次（白天才推，一天最多两次）'),
+              value: push.rainOn,
+              activeThumbColor: Pop.ink,
+              onChanged: (v) => _update(push.copyWith(rainOn: v)),
+            ),
           ],
         ),
       );
@@ -412,7 +516,7 @@ class _NotificationsOff extends StatelessWidget {
       child: Row(
         children: [
           const Expanded(
-            child: Text('这台手机还没开通知，早安播报、预警和家人的提醒都收不到。',
+            child: Text('这台手机还没开通知，早安播报、预警、变天提醒和家人的提醒都收不到。',
                 style: TextStyle(fontSize: 14, height: 1.4, fontWeight: FontWeight.w700)),
           ),
           TextButton(onPressed: onEnable, child: Text(denied ? '去系统设置开' : '打开通知')),

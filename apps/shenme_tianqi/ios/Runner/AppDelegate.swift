@@ -6,11 +6,14 @@ import UserNotifications
 class PluginsRegistrant: NSObject, FlutterPluginRegistrant {
   func register(with registry: FlutterPluginRegistry) {
     GeneratedPluginRegistrant.register(with: registry)
-    // 本 App 自己的原生插件：桌面小组件
+    // 本 App 自己的原生插件：桌面小组件、定位（只要大致位置）
     if let registrar = registry.registrar(forPlugin: "HomeWidgetPlugin") {
       HomeWidgetPlugin.register(with: registrar)
     }
-    // 推送（早安播报、预警、关心群提醒）：直连苹果推送
+    if let registrar = registry.registrar(forPlugin: "LocationPlugin") {
+      LocationPlugin.register(with: registrar)
+    }
+    // 推送（早安播报、预警、变天提醒、关心群提醒）：直连苹果推送
     if let registrar = registry.registrar(forPlugin: "PushPlugin") {
       PushPlugin.register(with: registrar)
     }

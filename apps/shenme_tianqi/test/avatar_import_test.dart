@@ -190,27 +190,32 @@ void main() {
       expect(state.avatar, isNull);
     });
 
-    testWidgets('设置页填导出码导入，形象换成照片形象；再用回默认', (tester) async {
+    testWidgets('设置页填导出码导入，形象换成照片形象；再换成一张预设脸', (tester) async {
       final api = AvatarApi()..importPng = await stickerPng(tester);
       final state = await newState(api: api);
       await pumpSettings(tester, state);
-      expect(find.text('现在是默认形象'), findsOneWidget);
+      expect(find.text('导入形象'), findsOneWidget);
       expect(find.byType(PhotoWeatherAvatar), findsNothing);
 
-      await tester.tap(find.widgetWithText(TextButton, '导入'));
+      await tester.ensureVisible(find.text('导入形象'));
+      await tester.tap(find.text('导入形象'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'abcd-efgh');
       await tapAndWait(tester, find.widgetWithText(PopButton, '导入'), () => state.avatar != null);
 
       expect(api.imports, ['abcd-efgh']);
       expect(find.byType(ImportAvatarSheet), findsNothing);
-      expect(find.text('用的是导入的形象'), findsOneWidget);
-      expect(find.byType(PhotoWeatherAvatar), findsOneWidget);
+      expect(find.text('重新导入'), findsOneWidget);
+      expect(find.byType(PhotoWeatherAvatar), findsWidgets);
 
-      await tester.tap(find.text('用回默认形象'));
+      // 有导入的形象时点一张脸：先问要不要删掉导入的
+      await tester.ensureVisible(find.text('丸子头'));
+      await tester.tap(find.text('丸子头'));
       await tester.pumpAndSettle();
-      await tapAndWait(tester, find.text('用回默认'), () => state.avatar == null);
-      expect(find.text('现在是默认形象'), findsOneWidget);
+      expect(find.text('换成「丸子头」？'), findsOneWidget);
+      await tapAndWait(tester, find.text('换'), () => state.avatar == null);
+      expect(state.avatarPreset, AvatarPreset.bun);
+      expect(find.text('导入形象'), findsOneWidget);
     });
 
     testWidgets('设置页导入失败时在输入框下面说原因', (tester) async {
@@ -218,7 +223,8 @@ void main() {
       final state = await newState(api: api);
       await pumpSettings(tester, state);
 
-      await tester.tap(find.widgetWithText(TextButton, '导入'));
+      await tester.ensureVisible(find.text('导入形象'));
+      await tester.tap(find.text('导入形象'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'ABCDEFGH');
       await tapAndWait(tester, find.widgetWithText(PopButton, '导入'), () => api.imports.isNotEmpty);

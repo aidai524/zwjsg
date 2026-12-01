@@ -32,6 +32,27 @@ class CityController extends Controller
         }
     }
 
+    /**
+     * 定位（2026-12-01）：不用登录。App 先把坐标四舍五入到 0.1°（约 10 公里，区县级）再传，
+     * 服务端只拿来查是哪个区县，不存、不写日志
+     */
+    public function locate(Request $request, WeatherService $weather): JsonResponse
+    {
+        $data = $request->validate([
+            'lat' => ['required', 'numeric', 'between:-90,90'],
+            'lon' => ['required', 'numeric', 'between:-180,180'],
+        ]);
+
+        try {
+            $city = $weather->locate((float) $data['lat'], (float) $data['lon']);
+        } catch (\RuntimeException) {
+            abort(503, '定位暂时用不了，手动搜一下城市吧');
+        }
+        abort_if($city === null, 404, '没找到你所在的城市，手动搜一下吧');
+
+        return response()->json(['data' => $city]);
+    }
+
     public function index(Request $request): AnonymousResourceCollection
     {
         return CityResource::collection($request->user()->cities()->active()->orderBy('sort')->get());

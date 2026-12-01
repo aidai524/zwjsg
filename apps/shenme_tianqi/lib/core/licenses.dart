@@ -28,7 +28,7 @@ abstract final class AppLicenses {
 
   static const _aliyunPushNotice = '安卓版用阿里云移动推送 SDK（com.aliyun.ams:alicloud-android-push 4.0.1，'
       '以及它带的 alicloud-android-utdid、alicloud-android-logger、alicloud-android-error、alicloud-android-els）'
-      '把早安播报、预警和家人的关心提醒推送到手机上。\n\n'
+      '把早安播报、预警、变天提醒和家人的关心提醒推送到手机上。\n\n'
       'Copyright Alibaba Cloud Computing Ltd.（阿里云计算有限公司）\n\n'
       '它不是开源软件，按阿里云移动推送的服务协议使用，列在这里方便你知道 App 里带了它。'
       '它收集哪些信息、怎么用，见 App 的隐私政策和阿里云移动推送 SDK 的隐私权政策。'

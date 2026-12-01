@@ -95,8 +95,8 @@ class Decision {
         hour: _ni(j?['hour']),
       );
 
-  /// “该做”的决定（带伞、穿秋裤），卡片用黄色高亮
-  bool get isAction => verdict == 'take' || verdict == 'sun' || verdict == 'yes';
+  /// “该做”的决定（带伞、穿秋裤、早点出门、去跑步），卡片用黄色高亮
+  bool get isAction => verdict == 'take' || verdict == 'sun' || verdict == 'yes' || verdict == 'early';
 }
 
 /// 气象部门发布的预警：原文照登，不改写
@@ -214,6 +214,174 @@ class WeatherData {
   int? get todayMin => daily.isEmpty ? null : daily.first.min;
 
   Map<String, dynamic>? get air => raw['air'] == null ? null : Map<String, dynamic>.from(raw['air'] as Map);
+
+  /// 今天是节气时给节气的名字（服务端按北京时间算，严肃模式不给），见 avatar_engine 的 SolarTerm
+  String? get solarTerm => view['solar_term'] as String?;
+
+  /// 这个天气能解锁图鉴里的哪几项（服务端判断；App 只在常驻城市、临时城市解锁）
+  List<String> get dex => _strings(view['dex']);
+}
+
+/// 接下来两小时的降水（和风分钟级降水，每 5 分钟一格，只有中国境内有）
+class Minutely {
+  const Minutely({required this.summary, required this.items, required this.attributions});
+
+  /// 官方的一句描述，比如“25分钟后开始下雨”，原样显示
+  final String summary;
+  final List<MinuteItem> items;
+  final List<String> attributions;
+
+  factory Minutely.fromJson(Map<String, dynamic> j) => Minutely(
+        summary: _s(j['summary']),
+        items: _list(j['items'])
+            .map((m) => MinuteItem(
+                  time: DateTime.parse(_s(m['time'])),
+                  precip: (m['precip'] is num) ? (m['precip'] as num).toDouble() : double.tryParse('${m['precip']}') ?? 0,
+                  snow: m['type'] == 'snow',
+                ))
+            .toList(),
+        attributions: _strings(j['attributions']),
+      );
+
+  /// 两小时都不下
+  bool get dry => items.every((m) => m.precip <= 0);
+
+  double get peak => items.fold(0.0, (a, m) => m.precip > a ? m.precip : a);
+}
+
+class MinuteItem {
+  const MinuteItem({required this.time, required this.precip, this.snow = false});
+  final DateTime time;
+
+  /// 5 分钟累计降水，毫米
+  final double precip;
+  final bool snow;
+}
+
+/// 全国鬼天气榜的一行
+class BoardItem {
+  const BoardItem({
+    required this.rank,
+    required this.locationId,
+    required this.name,
+    this.adm,
+    required this.score,
+    required this.reasons,
+    required this.tempMax,
+    required this.tempMin,
+    required this.text,
+    required this.cond,
+    required this.outfit,
+  });
+
+  final int rank;
+  final String locationId;
+  final String name;
+  final String? adm;
+
+  /// 鬼值
+  final int score;
+
+  /// 加分的原因（照着官方数据写的），最多 3 条
+  final List<String> reasons;
+  final int tempMax;
+  final int tempMin;
+  final String text;
+  final String cond;
+  final String outfit;
+
+  factory BoardItem.fromJson(Map<String, dynamic> j) => BoardItem(
+        rank: _i(j['rank']),
+        locationId: _s(j['location_id']),
+        name: _s(j['name']),
+        adm: j['adm'] as String?,
+        score: _i(j['score']),
+        reasons: _strings(j['reasons']),
+        tempMax: _i(j['temp_max']),
+        tempMin: _i(j['temp_min']),
+        text: _s(j['text']),
+        cond: _s(j['cond']),
+        outfit: _s(j['outfit']),
+      );
+}
+
+class Board {
+  const Board({this.date, required this.stale, required this.items, required this.attributions, required this.credit});
+
+  /// 哪天的榜（北京时间）；还没算过是 null
+  final String? date;
+
+  /// 今天的还没算出来，给的是之前的
+  final bool stale;
+  final List<BoardItem> items;
+  final List<String> attributions;
+  final String credit;
+
+  factory Board.fromJson(Map<String, dynamic> j) => Board(
+        date: j['date'] as String?,
+        stale: j['stale'] == true,
+        items: _list(j['items']).map(BoardItem.fromJson).toList(),
+        attributions: _strings(j['attributions']),
+        credit: _s(j['credit']),
+      );
+}
+
+/// 天气图鉴的一条解锁记录：哪一项、哪天、在哪个城市（只有城市名）
+class DexUnlock {
+  const DexUnlock({required this.key, required this.date, this.city});
+  final String key;
+
+  /// yyyy-MM-dd，手机上的日期
+  final String date;
+  final String? city;
+
+  factory DexUnlock.fromJson(Map<String, dynamic> j) => DexUnlock(key: _s(j['key']), date: _s(j['date']), city: j['city'] as String?);
+
+  Map<String, dynamic> toJson() => {'key': key, 'date': date, if (city != null) 'city': city};
+}
+
+/// 投稿页要的：能投哪些天气、三档、字数上限
+class QuipMeta {
+  const QuipMeta({required this.triggers, required this.levels, required this.maxLength, required this.dailyCap});
+
+  /// (key, 名字)
+  final List<(String, String)> triggers;
+  final List<String> levels;
+  final int maxLength;
+  final int dailyCap;
+
+  factory QuipMeta.fromJson(Map<String, dynamic> j) => QuipMeta(
+        triggers: [for (final t in _list(j['triggers'])) (_s(t['key']), _s(t['name']))],
+        levels: _strings(j['levels']),
+        maxLength: _i(j['max_length']),
+        dailyCap: _i(j['daily_cap']),
+      );
+}
+
+/// 我投过的一句吐槽
+class QuipSubmission {
+  const QuipSubmission({required this.id, required this.triggerName, required this.level, required this.text, required this.status});
+  final int id;
+  final String triggerName;
+  final int level;
+  final String text;
+
+  /// approved 上线了 / pending 审核中 / rejected 没通过
+  final String status;
+
+  factory QuipSubmission.fromJson(Map<String, dynamic> j) => QuipSubmission(
+        id: _i(j['id']),
+        triggerName: _s(j['trigger_name']),
+        level: _i(j['level']),
+        text: _s(j['text']),
+        status: _s(j['status']),
+      );
+
+  String get statusLabel => switch (status) {
+        'approved' => '上线了',
+        'rejected' => '没通过',
+        _ => '审核中',
+      };
 }
 
 class Phrase {
@@ -245,6 +413,7 @@ class Member {
     this.lastAckAt,
     this.weather,
     this.avatarUrl,
+    this.avatarPreset,
   });
 
   final int id;
@@ -258,6 +427,9 @@ class Member {
   /// TA 导入过“再玩我是狗”的形象时，服务端给的图片地址
   final String? avatarUrl;
 
+  /// TA 挑的预设脸（名字，见 AvatarPreset）；导入了照片形象的照片优先
+  final String? avatarPreset;
+
   factory Member.fromJson(Map<String, dynamic> j) => Member(
         id: _i(j['id']),
         nickname: _s(j['nickname']),
@@ -267,6 +439,7 @@ class Member {
         lastAckAt: j['last_ack_at'] as String?,
         weather: j['weather'] == null ? null : Map<String, dynamic>.from(j['weather'] as Map),
         avatarUrl: j['avatar_url'] as String?,
+        avatarPreset: j['avatar_preset'] as String?,
       );
 
   int? get temp => _ni(weather?['temp']);
@@ -341,6 +514,7 @@ class PushSettings {
     this.weekday = '07:30',
     this.weekend = '09:00',
     this.alertOn = true,
+    this.rainOn = true,
   });
 
   /// 每天早上推一句话天气
@@ -352,6 +526,9 @@ class PushSettings {
 
   /// 黄色及以上预警推一次
   final bool alertOn;
+
+  /// 变天临时提醒：常驻城市一小时内要下雨时推一次（2026-12-01）
+  final bool rainOn;
 
   static bool _bool(dynamic v, bool fallback) => switch (v) {
         bool b => b,
@@ -371,13 +548,15 @@ class PushSettings {
         weekday: _hhmm(j['morning_push_weekday'], '07:30'),
         weekend: _hhmm(j['morning_push_weekend'], '09:00'),
         alertOn: _bool(j['alert_push_on'], true),
+        rainOn: _bool(j['rain_alert_on'], true),
       );
 
-  PushSettings copyWith({bool? morningOn, String? weekday, String? weekend, bool? alertOn}) => PushSettings(
+  PushSettings copyWith({bool? morningOn, String? weekday, String? weekend, bool? alertOn, bool? rainOn}) => PushSettings(
         morningOn: morningOn ?? this.morningOn,
         weekday: weekday ?? this.weekday,
         weekend: weekend ?? this.weekend,
         alertOn: alertOn ?? this.alertOn,
+        rainOn: rainOn ?? this.rainOn,
       );
 
   /// 和 [old] 不一样的字段，用接口的字段名
@@ -386,5 +565,6 @@ class PushSettings {
         if (weekday != old.weekday) 'morning_push_weekday': weekday,
         if (weekend != old.weekend) 'morning_push_weekend': weekend,
         if (alertOn != old.alertOn) 'alert_push_on': alertOn,
+        if (rainOn != old.rainOn) 'rain_alert_on': rainOn,
       };
 }

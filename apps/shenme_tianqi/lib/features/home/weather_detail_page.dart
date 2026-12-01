@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:pop_ui/pop_ui.dart';
 
+import '../../core/api_client.dart';
 import '../../core/app_state.dart';
 import '../../core/models.dart';
 import '../../core/scene.dart';
@@ -27,6 +28,8 @@ class WeatherDetailPage extends StatelessWidget {
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
               children: [
+                // 接下来两小时（分钟级降水，只有中国境内有；拿不到就不显示）
+                NextTwoHours(locationId: locationId),
                 HourlyStrip(w.hourly.take(12).toList(), unit),
                 const SizedBox(height: 16),
                 DailyList(w.daily, unit),
@@ -48,6 +51,96 @@ class WeatherDetailPage extends StatelessWidget {
                 QWeatherCredit(attributions: w.attributions, brand: false),
               ],
             ),
+    );
+  }
+}
+
+/// 接下来两小时（2026-12-01，需求文档第二版的“分钟级降水”）：和风的分钟级降水，每 5 分钟一根柱子，
+/// 上面原样写官方的那句描述（比如“25分钟后开始下雨”）。只有中国境内有，拿不到时整块不显示
+class NextTwoHours extends StatefulWidget {
+  const NextTwoHours({super.key, required this.locationId});
+
+  final String locationId;
+
+  @override
+  State<NextTwoHours> createState() => _NextTwoHoursState();
+}
+
+class _NextTwoHoursState extends State<NextTwoHours> {
+  Minutely? _data;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final m = await AppScope.read(context).api.minutely(widget.locationId);
+      if (mounted) setState(() => _data = m);
+    } on ApiException {
+      // 境外城市没有分钟级降水，或者暂时拿不到：这一块不显示
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final m = _data;
+    if (m == null || m.items.isEmpty) return const SizedBox.shrink();
+    // 柱子按两小时里最大的那格画；全是 0 时也留一条底线
+    final peak = m.peak <= 0 ? 1.0 : m.peak;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Container(
+        decoration: Pop.card(),
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('接下来两小时', style: TextStyle(fontWeight: FontWeight.w900)),
+            const SizedBox(height: 2),
+            Text(m.summary.isEmpty ? (m.dry ? '两小时内不会下雨' : '接下来会有降水') : m.summary,
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 56,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  for (final item in m.items)
+                    Expanded(
+                      child: Container(
+                        height: (item.precip / peak * 48).clamp(2.0, 48.0),
+                        margin: const EdgeInsets.symmetric(horizontal: 1),
+                        decoration: BoxDecoration(
+                          color: item.precip <= 0 ? Pop.gray : (item.snow ? const Color(0xFF9FD3FF) : Pop.rareBlue),
+                          borderRadius: const BorderRadius.vertical(top: Radius.circular(2)),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Container(height: 1.5, color: Pop.ink),
+            const SizedBox(height: 3),
+            const Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('现在', style: TextStyle(fontSize: 10)),
+                Text('30 分', style: TextStyle(fontSize: 10)),
+                Text('1 小时', style: TextStyle(fontSize: 10)),
+                Text('1.5 小时', style: TextStyle(fontSize: 10)),
+                Text('2 小时', style: TextStyle(fontSize: 10)),
+              ],
+            ),
+            if (m.attributions.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text('分钟级降水：${m.attributions.join(' ')}', style: const TextStyle(fontSize: 10, color: Pop.muted)),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
